@@ -1,0 +1,640 @@
+import {
+  Component,
+  ChangeDetectionStrategy,
+  inject,
+  signal,
+  computed,
+  effect,
+  untracked,
+  HostListener,
+  OnInit,
+  OnDestroy
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { MatIconModule } from '@angular/material/icon';
+
+// کۆمپۆنێنتە هەبووەکان
+import { SidebarControlsComponent } from './components/sidebar-controls';
+import { PresentationModalsComponent } from './components/presentation-modals';
+
+// کۆمپۆنێنتە نوێیەکانی قۆناغی ٣
+import { HeaderToolbarComponent } from './components/header-toolbar/header-toolbar.component';
+import { SlideThumbnailsComponent } from './components/slide-thumbnails/slide-thumbnails.component';
+import { SlideCanvasComponent } from './components/slide-canvas/slide-canvas.component';
+import { AcademicReviewPanelComponent } from './components/academic-review-panel/academic-review-panel.component';
+import { ResearchSourcesPanelComponent } from './components/research-sources-panel/research-sources-panel.component';
+
+// سێرڤسە سەرەکییەکان
+import { PresentationService } from './core/services/presentation/presentation.service';
+import { ProjectWorkspaceService } from './core/services/workspace/project-workspace.service';
+import { AuthService } from './core/services/workspace/auth.service';
+import { ExportService } from './core/services/workspace/export.service';
+import { HistoryService } from './core/services/workspace/history.service';
+import { AutosaveService } from './core/services/workspace/autosave.service';
+
+// مۆدێلەکان و نەگۆڕەکان
+import {
+  AcademicLevel,
+  DetailTab,
+  ExportTheme,
+  Presentation,
+  SampleTopic,
+  Slide,
+  SlideLayoutType,
+  SlideTheme,
+  TransitionStyle
+} from './core/models/presentation.model';
+import { SAMPLE_TOPICS } from './core/constants/app.constants';
+
+// کۆمپۆنێنتی پڕۆژەکان و سەرچاوەکان
+import { MamLibraryDashboardComponent } from './components/mam-library-dashboard/mam-library-dashboard.component';
+import {
+  downloadBlobFile,
+  parseImportedPresentationJson,
+  sanitizeExportFilename
+} from './core/utils/presentation-extras.util';
+
+// Re-export models for backwards compatibility
+export type { Slide, Presentation, SampleTopic, AcademicLevel, SlideTheme, ExportTheme, TransitionStyle, DetailTab };
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [
+    CommonModule,
+    FormsModule,
+    MatIconModule,
+    MamLibraryDashboardComponent,
+    SidebarControlsComponent,
+    PresentationModalsComponent,
+    HeaderToolbarComponent,
+    SlideThumbnailsComponent,
+    SlideCanvasComponent,
+    AcademicReviewPanelComponent,
+    ResearchSourcesPanelComponent
+  ],
+  templateUrl: './app.html',
+  styleUrl: './app.css',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class AppComponent implements OnInit, OnDestroy {
+  readonly presentationService = inject(PresentationService);
+  readonly workspaceService = inject(ProjectWorkspaceService);
+  readonly authService = inject(AuthService);
+  readonly exportService = inject(ExportService);
+  readonly historyService = inject(HistoryService);
+  readonly autosaveService = inject(AutosaveService);
+
+  // View Navigation: Opens directly into the clean Presentation Studio
+  readonly currentView = signal<'dashboard' | 'editor'>('editor');
+  readonly activeMobileView = signal<'canvas' | 'panels'>('canvas');
+  readonly isMobileControlsOpen = signal<boolean>(false);
+  readonly mobileDrawerMode = signal<'controls' | 'design'>('controls');
+
+  // کۆنترۆڵکردنی پانێڵە لاوەکییەکان بە Angular Signals
+  readonly activeRightTab = signal<'design' | 'research' | 'review' | null>('design');
+  readonly designSubTab = signal<'style' | 'export'>('style');
+  readonly activeModal = signal<string | null>(null);
+
+  // Direction State (RTL / LTR)
+  readonly currentDir = signal<'rtl' | 'ltr'>('rtl');
+  readonly isRtl = computed<boolean>(() => this.currentDir() === 'rtl');
+
+  private readonly closeDrawerOnSlideSwitch = effect(() => {
+    this.presentationService.activeSlideIndex();
+    untracked(() => this.isMobileControlsOpen.set(false));
+  });
+
+  // Input & Generation State
+  topic = '';
+  academicLevel: AcademicLevel = 'bachelor';
+  slideCount = 6;
+  refineInstruction = '';
+  readonly isLoading = signal<boolean>(false);
+  readonly isRefining = signal<boolean>(false);
+  readonly isGeneratingSummary = signal<boolean>(false);
+  readonly executiveSummary = signal<string>('');
+  readonly errorMessage = signal<string>('');
+  readonly toastMessage = signal<string>('');
+  private toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly syncAnnotationOnSlideSwitch = effect(() => {
+    const pres = this.presentationService.currentPresentation();
+    const idx = this.presentationService.activeSlideIndex();
+    untracked(() => {
+      this.currentSlideAnnotation = pres?.annotations?.[idx] ?? '';
+    });
+  });
+
+  // Sample Topics & History
+  readonly sampleTopics = SAMPLE_TOPICS;
+  readonly history = signal<Presentation[]>([]);
+
+  // Theme & Layout Selectors
+  readonly slideThemes: { id: SlideTheme; label: string; previewClass: string }[] = [
+    { id: 'cosmic', label: 'گەردوونی (تاریک)', previewClass: 'bg-indigo-950 border-indigo-400' },
+    { id: 'sand', label: 'لمی (ڕووناک)', previewClass: 'bg-amber-100 border-amber-400' },
+    { id: 'emerald', label: 'زومڕوتی', previewClass: 'bg-emerald-950 border-emerald-400' },
+    { id: 'charcoal', label: 'خەڵووزی', previewClass: 'bg-stone-900 border-stone-500' }
+  ];
+
+  readonly slideLayouts: { id: SlideLayoutType; label: string; icon: string }[] = [
+    { id: 'bento-grid', label: 'کارتی مۆدێرن', icon: 'grid_view' },
+    { id: 'comparison-table', label: 'خشتەی بەراورد', icon: 'table_chart' },
+    { id: 'process-timeline', label: 'هێڵی کاتی', icon: 'timeline' },
+    { id: 'hero-split-image', label: 'وێنە و دەق', icon: 'view_sidebar' },
+    { id: 'stat-kpi-dashboard', label: 'پێوەری ئاماری', icon: 'analytics' },
+    { id: 'chart-insight', label: 'شیکاری چارت', icon: 'bar_chart' }
+  ];
+
+  // Annotations & Share State
+  currentSlideAnnotation = '';
+  shareURL = '';
+
+  // Server-authoritative Read-Only Trial & Subscription State
+  readonly dailyGenerationsCount = computed<number>(() => this.authService.quotaStatus().dailyGenerationsCount);
+  readonly dailyLimit = computed<number>(() => this.authService.quotaStatus().dailyLimit);
+  readonly isPremiumUser = computed<boolean>(() => this.authService.quotaStatus().isPremiumUser);
+
+  ngOnInit(): void {
+    this.loadUserDataAndHistory();
+    void this.authService.refreshQuotaFromServer();
+    this.autosaveService.startAutoSave(() => this.autoSaveDraft());
+  }
+
+  ngOnDestroy(): void {
+    this.autosaveService.stopAutoSave();
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+  }
+
+  showToast(message: string, durationMs = 2600): void {
+    this.toastMessage.set(message);
+    if (this.toastTimer) clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => {
+      this.toastMessage.set('');
+      this.toastTimer = null;
+    }, durationMs);
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  handleKeyboardShortcut(event: KeyboardEvent): void {
+    if (this.currentView() !== 'editor') return;
+
+    const target = event.target as HTMLElement | null;
+    const isTyping = Boolean(
+      target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+    );
+    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+
+    if (mod && key === 's') {
+      event.preventDefault();
+      if (this.presentationService.currentPresentation() && !this.exportService.isExporting()) {
+        void this.exportToPPTX();
+      }
+      return;
+    }
+
+    if (isTyping) return;
+
+    if (mod && key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      if (this.presentationService.undo()) {
+        this.autoSaveDraft();
+        this.showToast('کۆتا گۆڕانکاری گەڕێندرایەوە (Undo)');
+      }
+      return;
+    }
+
+    if ((mod && key === 'y') || (mod && key === 'z' && event.shiftKey)) {
+      event.preventDefault();
+      if (this.presentationService.redo()) {
+        this.autoSaveDraft();
+        this.showToast('گۆڕانکاری دووبارە کرایەوە (Redo)');
+      }
+      return;
+    }
+
+    if (mod && key === 'd') {
+      event.preventDefault();
+      if (this.presentationService.duplicateSlide(this.presentationService.activeSlideIndex())) {
+        this.autoSaveDraft();
+        this.showToast('سلایدی چالاک دووبارە کرایەوە');
+      }
+      return;
+    }
+
+    if (event.key === '?') {
+      event.preventDefault();
+      this.openModal('shortcuts');
+      return;
+    }
+
+    if (this.activeModal() || this.presentationService.isFullscreenMode()) return;
+
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      if (this.isRtl()) {
+        this.presentationService.nextSlide();
+      } else {
+        this.presentationService.prevSlide();
+      }
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      if (this.isRtl()) {
+        this.presentationService.prevSlide();
+      } else {
+        this.presentationService.nextSlide();
+      }
+    }
+  }
+
+  toggleRightTab(tab: 'design' | 'research' | 'review'): void {
+    this.activeRightTab.update(current => (current === tab ? null : tab));
+  }
+
+  toggleDirection(): void {
+    this.currentDir.update(dir => (dir === 'rtl' ? 'ltr' : 'rtl'));
+  }
+
+  selectMobileView(view: 'canvas' | 'panels'): void {
+    this.activeMobileView.set(view);
+    this.closeMobileControls();
+  }
+
+  toggleMobileControls(): void {
+    if (this.isMobileControlsOpen() && this.mobileDrawerMode() === 'controls') {
+      this.isMobileControlsOpen.set(false);
+      return;
+    }
+    this.mobileDrawerMode.set('controls');
+    this.isMobileControlsOpen.set(true);
+  }
+
+  openMobileDesignControls(): void {
+    if (this.isMobileControlsOpen() && this.mobileDrawerMode() === 'design') {
+      this.isMobileControlsOpen.set(false);
+      return;
+    }
+    this.mobileDrawerMode.set('design');
+    this.isMobileControlsOpen.set(true);
+  }
+
+  closeMobileControls(): void {
+    this.isMobileControlsOpen.set(false);
+  }
+
+  setSlideTheme(theme: SlideTheme): void {
+    this.presentationService.slideTheme.set(theme);
+    this.autoSaveDraft();
+  }
+
+  setSlideLayout(layout: SlideLayoutType): void {
+    const activeSlide = this.presentationService.activeSlide();
+    if (!activeSlide) return;
+    const idx = this.presentationService.activeSlideIndex();
+    this.presentationService.updateSlide(idx, {
+      visualData: {
+        ...(activeSlide.visualData || { transition: 'fade' }),
+        layout
+      }
+    });
+    this.autoSaveDraft();
+  }
+
+  updateSpeakerNotes(notes: string): void {
+    const idx = this.presentationService.activeSlideIndex();
+    this.presentationService.updateSlide(idx, { speakerNotes: notes });
+    this.autoSaveDraft();
+  }
+
+  async refineActiveSlide(): Promise<void> {
+    const activeSlide = this.presentationService.activeSlide();
+    const instruction = this.refineInstruction.trim();
+    if (!activeSlide || !instruction) return;
+
+    try {
+      this.isRefining.set(true);
+      this.errorMessage.set('');
+      const pres = this.presentationService.currentPresentation();
+      const refined = await this.presentationService.refineSlide(
+        activeSlide,
+        instruction,
+        pres?.academicLevel || this.academicLevel
+      );
+      this.presentationService.updateSlide(this.presentationService.activeSlideIndex(), refined);
+      this.refineInstruction = '';
+      this.autoSaveDraft();
+    } catch (err: unknown) {
+      console.error('Slide refinement error:', err);
+      this.errorMessage.set(err instanceof Error ? err.message : 'چاکسازیی سلاید سەرکەوتوو نەبوو.');
+    } finally {
+      this.isRefining.set(false);
+    }
+  }
+
+  async generateExecutiveSummary(): Promise<void> {
+    const pres = this.presentationService.currentPresentation();
+    if (!pres) return;
+
+    try {
+      this.isGeneratingSummary.set(true);
+      this.errorMessage.set('');
+      const summary = await this.presentationService.generateSummary(
+        pres.topic,
+        pres.academicLevel,
+        pres.id
+      );
+      this.executiveSummary.set(summary);
+    } catch (err: unknown) {
+      console.error('Executive summary error:', err);
+      this.errorMessage.set(err instanceof Error ? err.message : 'دروستکردنی پوختەی زانستی سەرکەوتوو نەبوو.');
+    } finally {
+      this.isGeneratingSummary.set(false);
+    }
+  }
+
+  openModal(modalName: string): void {
+    if (modalName === 'share') {
+      this.shareURL = typeof window !== 'undefined' ? window.location.href : 'https://aso-presentations.krd';
+    }
+    this.activeModal.set(modalName);
+  }
+
+  closeModal(): void {
+    this.activeModal.set(null);
+  }
+
+  addOrOpenAudienceQaSlide(): void {
+    const pres = this.presentationService.currentPresentation();
+    if (!pres) return;
+    const cachedQa = this.presentationService.getAssociatedAudienceQa(pres.id);
+    if (cachedQa && cachedQa.questions.length > 0) {
+      this.presentationService.addAudienceQaSlide(cachedQa);
+      return;
+    }
+    this.openModal('prep-qa');
+  }
+
+
+  async generatePresentation(): Promise<void> {
+    if (!this.topic.trim()) {
+      this.errorMessage.set('تکایە سەرەتا بابەتی سیمینار دیاری بکە.');
+      return;
+    }
+
+    if (!this.isPremiumUser() && this.dailyGenerationsCount() >= this.dailyLimit()) {
+      this.openModal('upgrade');
+      return;
+    }
+
+    try {
+      this.isLoading.set(true);
+      this.errorMessage.set('');
+
+      const pres = await this.presentationService.generatePresentation(
+        this.topic.trim(),
+        this.academicLevel,
+        this.slideCount
+      );
+
+      const upstreamError = this.presentationService.lastError();
+      if (upstreamError) {
+        this.errorMessage.set(upstreamError);
+      }
+
+      // Update History
+      const user = this.authService.currentUser();
+      const updatedHistory = this.historyService.saveToHistory(this.history(), pres, user?.uid);
+      this.history.set(updatedHistory);
+
+      // Update active workspace project data
+      const plan = this.presentationService.generatePresentationPlan({
+        topic: pres.topic,
+        academicLevel: pres.academicLevel,
+        targetAudience: 'undergraduate',
+        presentationPurpose: 'thesis_defense',
+        slideCount: pres.slides.length,
+        presentationDuration: pres.slides.length * 2
+      });
+      this.workspaceService.updateActiveProjectData(
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        plan
+      );
+
+      this.executiveSummary.set(this.presentationService.getAssociatedSummary(pres.id));
+      this.activeMobileView.set('canvas');
+      this.closeMobileControls();
+
+    } catch (err: unknown) {
+      const typedErr = err as { code?: string; message?: string };
+      if (typedErr?.code === 'DAILY_QUOTA_EXCEEDED') {
+        this.openModal('upgrade');
+      } else {
+        this.errorMessage.set(
+          this.presentationService.lastError() ||
+          typedErr?.message ||
+          'هەڵەیەک لە دروستکردنی پێشکەشکردن ڕوویدا. تکایە دووبارە هەوڵ بدەرەوە.'
+        );
+      }
+      this.closeMobileControls();
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
+  selectSample(sample: SampleTopic): void {
+    this.topic = sample.topic;
+    this.academicLevel = sample.level;
+    this.slideCount = sample.slideCount;
+    this.closeMobileControls();
+    this.generatePresentation();
+  }
+
+  loadHistoryItem(item: Presentation): void {
+    this.presentationService.setPresentation(item);
+    this.topic = item.topic;
+    this.academicLevel = item.academicLevel;
+    this.slideCount = item.slides.length;
+    this.executiveSummary.set(this.presentationService.getAssociatedSummary(item.id));
+    this.closeMobileControls();
+  }
+
+  deleteHistoryItem(id: string, event?: Event): void {
+    if (event) event.stopPropagation();
+    const user = this.authService.currentUser();
+    const updated = this.historyService.deleteFromHistory(this.history(), id, user?.uid);
+    this.history.set(updated);
+  }
+
+  async exportToPPTX(): Promise<void> {
+    const pres = this.presentationService.currentPresentation();
+    if (!pres) return;
+
+    try {
+      const summary = this.presentationService.getAssociatedSummary(pres.id);
+      await this.exportService.exportToPptx(pres, this.presentationService.exportTheme(), summary);
+    } catch (err) {
+      console.error('PPTX export error:', err);
+      this.errorMessage.set('هەڵەیەک لە هەناردەکردنی PowerPoint ڕوویدا.');
+    }
+  }
+
+  async exportToPDF(): Promise<void> {
+    const pres = this.presentationService.currentPresentation();
+    if (!pres) return;
+
+    try {
+      const summary = this.presentationService.getAssociatedSummary(pres.id);
+      await this.exportService.exportToPdf(pres, this.presentationService.exportTheme(), summary);
+    } catch (err) {
+      console.error('PDF export error:', err);
+      this.errorMessage.set('هەڵەیەک لە هەناردەکردنی فایلی PDF ڕوویدا.');
+    }
+  }
+
+  exportToTextFile(): void {
+    const pres = this.presentationService.currentPresentation();
+    if (!pres) return;
+    const summary = this.executiveSummary() || this.presentationService.getAssociatedSummary(pres.id);
+    this.exportService.exportToTextFile(pres, summary, level => this.getKurdishLevelName(level));
+  }
+
+  exportToJsonFile(): void {
+    const pres = this.presentationService.currentPresentation();
+    if (!pres) return;
+    this.exportService.exportToJson(pres);
+    this.showToast('فایلی JSON بە سەرکەوتوویی داگیرا');
+  }
+
+  exportToMarkdownFile(): void {
+    const pres = this.presentationService.currentPresentation();
+    if (!pres) return;
+    const summary = this.executiveSummary() || this.presentationService.getAssociatedSummary(pres.id);
+    this.exportService.exportToMarkdownFile(pres, summary, level => this.getKurdishLevelName(level));
+    this.showToast('فایلی Markdown (.md) بە سەرکەوتوویی داگیرا');
+  }
+
+  async importPresentationFromJson(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const imported = parseImportedPresentationJson(text);
+      this.presentationService.setPresentation(imported);
+      this.topic = imported.topic;
+      this.academicLevel = imported.academicLevel;
+      this.slideCount = imported.slides.length;
+      const user = this.authService.currentUser();
+      this.history.set(this.historyService.saveToHistory(this.history(), imported, user?.uid));
+      this.autoSaveDraft();
+      this.showToast(`پێشکەشکردن بە ${imported.slides.length} سلایدەوە هاوردە کرا`);
+    } catch (err) {
+      this.errorMessage.set(err instanceof Error ? err.message : 'هاوردەکردنی فایلی JSON سەرکەوتوو نەبوو.');
+    } finally {
+      if (input) input.value = '';
+    }
+  }
+
+  async downloadSlideAsPng(elementId: string): Promise<void> {
+    if (typeof document === 'undefined') return;
+    const target = document.getElementById(elementId);
+    if (!target) {
+      this.errorMessage.set('تەختەی سلاید بۆ وێنەگرتن نەدۆزرایەوە.');
+      return;
+    }
+
+    try {
+      const { toPng } = await import('html-to-image');
+      const dataUrl = await toPng(target, { cacheBust: true, pixelRatio: 2 });
+      const pres = this.presentationService.currentPresentation();
+      const slideIdx = this.presentationService.activeSlideIndex() + 1;
+      const fileName = `${sanitizeExportFilename(pres?.title, 'slide')}_سلایدی_${slideIdx}.png`;
+      const res = await fetch(dataUrl);
+      const blob = new Uint8Array(await res.arrayBuffer());
+      downloadBlobFile(blob, fileName, 'image/png');
+      this.showToast('وێنەی سلاید (PNG) داگیرا');
+    } catch (err) {
+      console.error('Slide PNG export error:', err);
+      this.errorMessage.set('داگرتنی وێنەی سلاید سەرکەوتوو نەبوو.');
+    }
+  }
+
+  private getKurdishLevelName(level: string): string {
+    switch (level) {
+      case 'qutabxana': return 'قوتابخانە';
+      case 'bachelor': return 'زانکۆ (بەکالۆریۆس)';
+      case 'postgrad': return 'ماستەر و دکتۆرا';
+      default: return level;
+    }
+  }
+
+
+  saveSlideAnnotation(annotation: string): void {
+    this.currentSlideAnnotation = annotation;
+    this.presentationService.updateSlideAnnotation(this.presentationService.activeSlideIndex(), annotation);
+    this.autoSaveDraft();
+  }
+
+  copyShareLink(text?: string): void {
+    this.exportService.copyToClipboard(text ?? this.shareURL);
+    this.showToast('بە سەرکەوتوویی کۆپی کرا');
+  }
+
+  private loadUserDataAndHistory(): void {
+    const user = this.authService.currentUser();
+    const hist = this.historyService.loadHistory(user?.uid);
+    this.history.set(hist);
+
+    if (hist.length > 0 && !this.presentationService.currentPresentation()) {
+      this.presentationService.setPresentation(hist[0]);
+      this.executiveSummary.set(this.presentationService.getAssociatedSummary(hist[0].id));
+    }
+  }
+
+  onOpenEditor(params?: { topic?: string; level?: AcademicLevel }): void {
+    if (params?.topic) {
+      this.topic = params.topic;
+    }
+    if (params?.level) {
+      this.academicLevel = params.level;
+    }
+    this.currentView.set('editor');
+    this.activeMobileView.set('canvas');
+    this.closeMobileControls();
+    if (params?.topic && (!this.presentationService.currentPresentation() || this.presentationService.currentPresentation()?.title !== params.topic)) {
+      this.generatePresentation();
+    }
+  }
+
+  navigateToDashboard(): void {
+    this.closeMobileControls();
+    this.currentView.set('dashboard');
+  }
+
+  private autoSaveDraft(): void {
+    const pres = this.presentationService.currentPresentation();
+    if (!pres) return;
+    const user = this.authService.currentUser();
+    this.autosaveService.saveDraft(
+      pres,
+      this.presentationService.slideTheme(),
+      this.presentationService.exportTheme(),
+      'fade',
+      user?.uid
+    );
+  }
+}
+
+// بۆ هاوئاهەنگی تەواو لەگەڵ main.ts و main.server.ts:
+export { AppComponent as App };

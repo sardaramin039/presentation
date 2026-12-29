@@ -1,0 +1,129 @@
+<div class="bg-slate-900/95 rounded-2xl border border-slate-800 p-5 shadow-xl flex flex-col gap-5 font-sans text-slate-100">
+  
+  <!-- Panel Header -->
+  <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div class="flex items-center gap-2">
+      <div class="bg-indigo-500/15 border border-indigo-500/30 p-2 rounded-xl text-indigo-300 shrink-0">
+        <mat-icon class="text-base">verified</mat-icon>
+      </div>
+      <div>
+        <h3 class="text-sm font-black text-slate-100">پێداچوونەوەی ئەکادیمی و کوالێتی</h3>
+        <p class="text-[11px] text-slate-400">هەڵسەنگاندنی سەرپەرشتیار، ڕەزامەندی و وەشانەکانی پڕۆژە</p>
+      </div>
+    </div>
+
+    <span class="bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-black px-2.5 py-1 rounded-full shrink-0">
+      کوالێتی: ستاندارد
+    </span>
+  </div>
+
+  <!-- Workflow Steps (قۆناغەکانی پێداچوونەوە) -->
+  @if (workspaceService.activeProject(); as project) {
+    <div class="flex flex-col gap-2.5">
+      <h4 class="text-xs font-black text-slate-200 flex items-center gap-1.5">
+        <mat-icon class="text-xs text-indigo-400">checklist</mat-icon>
+        <span>قۆناغەکانی پەسەندکردنی پڕۆژە</span>
+      </h4>
+
+      <div class="flex flex-col gap-2">
+        @for (step of project.workflowSteps; track step.stepId) {
+          <div class="p-3 rounded-xl border border-slate-800 bg-slate-950/80 flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-100">{{ step.stageName }}</span>
+              <span [class]="getStatusClass(step.status)" class="text-[10px] font-black px-2 py-0.5 rounded-full shrink-0">
+                {{ getStatusLabel(step.status) }}
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-400">{{ step.comments || 'هیچ سەرنجێک تۆمار نەکراوە.' }}</p>
+
+            <!-- Actions -->
+            <div class="flex items-center gap-2 mt-1 pt-1.5 border-t border-slate-800">
+              <button type="button" (click)="updateStep(step.stepId, 'approved')"
+                class="text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/15 px-2 py-0.5 rounded cursor-pointer transition-colors">
+                پەسەندکردن ✓
+              </button>
+              <button type="button" (click)="updateStep(step.stepId, 'revision_requested')"
+                class="text-[10px] font-bold text-amber-300 hover:bg-amber-500/15 px-2 py-0.5 rounded cursor-pointer transition-colors">
+                داواکردنی چاکسازی ↺
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Academic Comments (سەرنجی سەرپەرشتیار) -->
+    <div class="flex flex-col gap-2.5 pt-2 border-t border-slate-800">
+      <h4 class="text-xs font-black text-slate-200 flex items-center gap-1.5">
+        <mat-icon class="text-xs text-indigo-400">rate_review</mat-icon>
+        <span>سەرنج و تێبینییەکانی سەرپەرشتیار ({{ project.comments.length }})</span>
+      </h4>
+
+      <!-- New Comment Input -->
+      <div class="flex flex-col gap-2 bg-slate-950/80 p-2.5 rounded-xl border border-slate-800">
+        <textarea [(ngModel)]="newCommentText"
+          rows="2"
+          class="w-full bg-slate-900 text-slate-100 text-xs p-2 rounded-lg border border-slate-700 placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-sans"
+          placeholder="سەرنج یان ڕێنمایی ئەکادیمی بنووسە..."></textarea>
+        
+        <div class="flex items-center justify-between gap-2">
+          <select [(ngModel)]="authorRole"
+            class="text-[10px] font-bold bg-slate-900 text-slate-200 border border-slate-700 rounded-md px-2 py-1 focus:outline-none focus:border-indigo-500">
+            <option value="supervisor">سەرپەرشتیار (Supervisor)</option>
+            <option value="reviewer">هەڵسەنگێنەر (Reviewer)</option>
+            <option value="student">توێژەر / خوێندکار (Student)</option>
+          </select>
+
+          <button type="button" (click)="submitComment()"
+            [disabled]="!newCommentText.trim()"
+            class="bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold px-3 py-1 rounded-lg transition-all disabled:opacity-40 cursor-pointer">
+            تۆمارکردن
+          </button>
+        </div>
+      </div>
+
+      <!-- Existing Comments List -->
+      <div class="flex flex-col gap-2 max-h-48 overflow-y-auto">
+        @for (comment of project.comments; track comment.id) {
+          <div class="p-2.5 rounded-xl border border-slate-800 bg-slate-950/70 flex flex-col gap-1">
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="font-bold text-slate-200">{{ comment.authorName }} ({{ comment.authorRole }})</span>
+              <span class="text-slate-400">{{ comment.createdAt | date:'shortTime' }}</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">{{ comment.commentText }}</p>
+          </div>
+        }
+      </div>
+    </div>
+
+    <!-- Project Version Snapshots -->
+    <div class="flex flex-col gap-2.5 pt-2 border-t border-slate-800">
+      <div class="flex items-center justify-between">
+        <h4 class="text-xs font-black text-slate-200 flex items-center gap-1.5">
+          <mat-icon class="text-xs text-indigo-400">history</mat-icon>
+          <span>وەشانەکانی پڕۆژە ({{ project.versions.length }})</span>
+        </h4>
+        <button type="button" (click)="createSnapshot()"
+          class="text-[10px] font-bold text-indigo-300 hover:bg-indigo-500/15 px-2 py-0.5 rounded cursor-pointer transition-colors">
+          + وەشانی نوێ
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-1.5 max-h-36 overflow-y-auto">
+        @for (ver of project.versions; track ver.versionNumber) {
+          <div class="p-2 rounded-lg bg-slate-950/80 border border-slate-800 text-xs flex items-center justify-between gap-2">
+            <div>
+              <span class="font-bold text-slate-100">وەشانی {{ ver.versionNumber }}: {{ ver.versionLabel }}</span>
+              <p class="text-[10px] text-slate-400 mt-0.5">{{ ver.summaryOfChanges }}</p>
+            </div>
+            <span class="text-[9px] text-slate-400 shrink-0">{{ ver.timestamp | date:'shortDate' }}</span>
+          </div>
+        }
+      </div>
+    </div>
+
+  } @else {
+    <p class="text-xs text-slate-400 text-center py-4">هیچ پڕۆژەیەکی چالاک هەڵنەبژێردراوە.</p>
+  }
+
+</div>

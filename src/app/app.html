@@ -1,0 +1,428 @@
+<div class="min-h-screen w-full bg-slate-950 text-slate-100 font-sans" [dir]="isRtl() ? 'rtl' : 'ltr'">
+@if (currentView() === 'dashboard') {
+  <app-mam-library-dashboard
+    (openEditor)="onOpenEditor($event)" />
+} @else {
+  <div class="app-workspace-shell flex flex-col h-dvh w-full overflow-hidden bg-slate-950 text-slate-100 font-sans">
+
+    <!-- Top Header -->
+    <app-header-toolbar
+      [activeTab]="activeRightTab()"
+      [currentDir]="currentDir()"
+      (toggleDirection)="toggleDirection()"
+      (tabToggle)="toggleRightTab($event)"
+      (openModal)="openModal($event)"
+      (undoTriggered)="showToast('کۆتا گۆڕانکاری گەڕێندرایەوە')"
+      (redoTriggered)="showToast('گۆڕانکاری دووبارە کرایەوە')"
+      (navigateToDashboard)="navigateToDashboard()" />
+
+    @if (errorMessage()) {
+      <div class="bg-rose-950/95 border-b border-rose-700/60 px-3 sm:px-4 py-2 text-xs text-rose-100 flex items-start justify-between gap-2 shrink-0 z-20">
+        <div class="flex items-start gap-2 min-w-0">
+          <mat-icon class="text-sm text-rose-400 shrink-0 mt-0.5">error_outline</mat-icon>
+          <span class="leading-relaxed break-words">{{ errorMessage() }}</span>
+        </div>
+        <button type="button" (click)="errorMessage.set('')" class="text-rose-300 hover:text-white cursor-pointer shrink-0 p-0.5" aria-label="داخستنی هەڵە">
+          <mat-icon class="text-sm">close</mat-icon>
+        </button>
+      </div>
+    }
+
+    <!-- Main Editor Area -->
+    <div class="flex flex-1 overflow-hidden relative">
+      @if (isMobileControlsOpen()) {
+        <div
+          (click)="closeMobileControls()"
+          aria-hidden="true"
+          class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-xs lg:hidden"></div>
+      }
+
+      <!-- Left Sidebar (Create with Gemini / Mobile Drawer) -->
+      <aside
+        aria-label="دروستکردنی پرێزێنتەیشن و دیزاین"
+        class="fixed inset-y-0 start-0 z-50 w-80 sm:w-88 lg:w-72 max-w-[88vw] h-full shrink-0 bg-slate-950 border-e border-slate-800/80 transition-transform duration-300 ease-in-out flex flex-col lg:static lg:translate-x-0"
+        [class.max-lg:translate-x-0]="isMobileControlsOpen()"
+        [class.max-lg:translate-x-full]="!isMobileControlsOpen() && isRtl()"
+        [class.max-lg:-translate-x-full]="!isMobileControlsOpen() && !isRtl()">
+        <div class="flex items-center justify-between gap-2 px-3 py-2.5 border-b border-slate-800/80 lg:hidden shrink-0">
+          <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800 flex-1 min-w-0">
+            <button
+              type="button"
+              (click)="mobileDrawerMode.set('controls')"
+              [class]="mobileDrawerMode() === 'controls' ? 'bg-slate-800 text-white' : 'text-slate-400'"
+              class="flex-1 px-2 py-1.5 rounded-md text-xs font-semibold cursor-pointer truncate">
+              دروستکردن
+            </button>
+            <button
+              type="button"
+              (click)="mobileDrawerMode.set('design')"
+              [class]="mobileDrawerMode() === 'design' ? 'bg-slate-800 text-white' : 'text-slate-400'"
+              class="flex-1 px-2 py-1.5 rounded-md text-xs font-semibold cursor-pointer truncate">
+              دیزاین و هەناردە
+            </button>
+          </div>
+          <button
+            type="button"
+            (click)="closeMobileControls()"
+            class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer shrink-0"
+            aria-label="داخستنی پانێڵ">
+            <mat-icon class="text-base">close</mat-icon>
+          </button>
+        </div>
+
+        <div class="flex-1 min-h-0 overflow-y-auto">
+          <app-sidebar-controls
+            class="w-full block"
+            [class.max-lg:hidden]="mobileDrawerMode() !== 'controls'"
+            [topic]="topic"
+            (topicChange)="topic = $event"
+            [academicLevel]="academicLevel"
+            (academicLevelChange)="academicLevel = $event"
+            [slideCount]="slideCount"
+            (slideCountChange)="slideCount = $event"
+            [dailyGenerationsCount]="dailyGenerationsCount()"
+            [dailyLimit]="dailyLimit()"
+            [isPremiumUser]="isPremiumUser()"
+            [isLoading]="isLoading()"
+            [sampleTopics]="sampleTopics"
+            [history]="history()"
+            [currentPresentation]="presentationService.currentPresentation()"
+            (generate)="generatePresentation()"
+            (selectSample)="selectSample($event)"
+            (loadHistoryItem)="loadHistoryItem($event)"
+            (deleteHistoryItem)="deleteHistoryItem($event.id, $event.event)"
+            (openUpgradeModal)="openModal('upgrade')" />
+
+          @if (mobileDrawerMode() === 'design') {
+            <div class="p-4 flex flex-col gap-5 lg:hidden">
+              <ng-container *ngTemplateOutlet="designStudioContent" />
+            </div>
+          }
+        </div>
+      </aside>
+
+      <!-- Desktop Workspace -->
+      <main class="hidden lg:flex flex-1 overflow-hidden">
+        <app-slide-thumbnails class="w-56 shrink-0 h-full border-e border-slate-800/80 overflow-y-auto" />
+
+        <section class="flex-1 flex flex-col overflow-hidden bg-slate-900">
+          <app-slide-canvas class="flex-1 overflow-auto" />
+        </section>
+
+        @if (activeRightTab() === 'design') {
+          <aside class="w-80 border-s border-slate-800/80 overflow-y-auto bg-slate-950 shrink-0 p-4 flex flex-col gap-5">
+            <ng-container *ngTemplateOutlet="designStudioContent" />
+          </aside>
+        }
+
+        <ng-template #designStudioContent>
+          <!-- Clean 2-tab switcher: Style vs Export -->
+          <div class="grid grid-cols-2 gap-1 p-1 bg-slate-900 rounded-lg border border-slate-800">
+            <button
+              type="button"
+              (click)="designSubTab.set('style')"
+              [class]="designSubTab() === 'style' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'"
+              class="py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer">
+              دیزاین و دەق
+            </button>
+            <button
+              type="button"
+              (click)="designSubTab.set('export')"
+              [class]="designSubTab() === 'export' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'"
+              class="py-1.5 rounded-md text-xs font-semibold transition-colors cursor-pointer">
+              هەناردە و پوختە
+            </button>
+          </div>
+
+          @if (designSubTab() === 'style') {
+            <!-- Theme -->
+            <div class="flex flex-col gap-2.5">
+              <h3 class="text-xs font-semibold text-slate-300">ڕەنگ و ڕووکار</h3>
+              <div class="grid grid-cols-2 gap-1.5">
+                @for (t of slideThemes; track t.id) {
+                  <button type="button" (click)="setSlideTheme(t.id)"
+                    [class]="presentationService.slideTheme() === t.id ? 'border-indigo-500 bg-slate-900 text-white' : 'border-slate-800 bg-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'"
+                    class="px-2.5 py-2 rounded-lg border text-xs font-medium flex items-center gap-2 transition-colors cursor-pointer">
+                    <span [class]="t.previewClass" class="w-3.5 h-3.5 rounded-full border shrink-0"></span>
+                    <span class="truncate">{{ t.label }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Layout -->
+            <div class="flex flex-col gap-2.5 border-t border-slate-800/80 pt-4">
+              <h3 class="text-xs font-semibold text-slate-300">شێوازی سلاید</h3>
+              <div class="grid grid-cols-2 gap-1.5">
+                @for (l of slideLayouts; track l.id) {
+                  <button type="button" (click)="setSlideLayout(l.id)"
+                    [class]="presentationService.activeSlide()?.visualData?.layout === l.id ? 'border-indigo-500 bg-slate-900 text-white' : 'border-slate-800 bg-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/60'"
+                    class="px-2 py-2 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer text-start">
+                    <mat-icon class="text-sm text-indigo-400 shrink-0">{{ l.icon }}</mat-icon>
+                    <span class="truncate">{{ l.label }}</span>
+                  </button>
+                }
+              </div>
+            </div>
+
+            <!-- Gemini Refinement & Speaker Notes -->
+            @if (presentationService.activeSlide(); as activeSlide) {
+              <div class="flex flex-col gap-3 border-t border-slate-800/80 pt-4">
+                <label class="flex flex-col gap-1.5">
+                  <span class="text-xs font-semibold text-slate-300">دەستکاری بە Gemini</span>
+                  <div class="flex gap-1.5">
+                    <input [(ngModel)]="refineInstruction"
+                      placeholder="نموونە: کورتتری بکەرەوە..."
+                      class="flex-1 min-w-0 bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-indigo-500 outline-none" />
+                    <button type="button" (click)="refineActiveSlide()"
+                      [disabled]="isRefining() || !refineInstruction.trim()"
+                      class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer flex items-center gap-1 shrink-0">
+                      <mat-icon class="text-sm" [class.animate-spin]="isRefining()">{{ isRefining() ? 'sync' : 'auto_fix_high' }}</mat-icon>
+                    </button>
+                  </div>
+                </label>
+
+                <label class="flex flex-col gap-1.5">
+                  <span class="text-xs font-semibold text-slate-300">وتەی پێشکەشکار</span>
+                  <textarea [ngModel]="activeSlide.speakerNotes"
+                    (ngModelChange)="updateSpeakerNotes($event)"
+                    rows="3"
+                    class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-200 leading-relaxed focus:border-indigo-500 outline-none resize-none"
+                    placeholder="تێبینیی پێشکەشکار بۆ ئەم سلایدە..."></textarea>
+                </label>
+
+                @if (presentationService.activeSlideTiming(); as slideTiming) {
+                  <p class="text-[11px] text-slate-400">
+                    کاتی پێشنیارکراو:
+                    <span class="text-slate-200 font-semibold">{{ presentationService.formatSuggestedMinutes(slideTiming.allocatedSeconds) }}</span>
+                    <span class="text-slate-500 ms-1 font-mono tabular-nums" dir="ltr">({{ slideTiming.startTime }}–{{ slideTiming.endTime }})</span>
+                  </p>
+                }
+
+                <div class="grid grid-cols-2 gap-1.5 pt-1">
+                  <button type="button" (click)="openModal('prep-timing'); closeMobileControls()"
+                    class="bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 py-2 px-2 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer">
+                    <mat-icon class="text-sm text-cyan-400">timer</mat-icon>
+                    <span>خشتەی کات</span>
+                  </button>
+                  <button type="button" (click)="openModal('prep-qa'); closeMobileControls()"
+                    class="bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 py-2 px-2 rounded-lg text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer">
+                    <mat-icon class="text-sm text-amber-400">quiz</mat-icon>
+                    <span>پرسیاری بینەران</span>
+                  </button>
+                </div>
+
+                <!-- Advanced options folded neatly -->
+                <details class="border-t border-slate-800/80 pt-3 group">
+                  <summary class="text-xs font-medium text-slate-400 hover:text-slate-200 cursor-pointer flex items-center justify-between list-none">
+                    <span>زیاتر (یاداشت و سلایدی ئامادە)</span>
+                    <mat-icon class="text-base transition-transform group-open:rotate-180">expand_more</mat-icon>
+                  </summary>
+                  <div class="flex flex-col gap-2.5 mt-3">
+                    <label class="flex flex-col gap-1">
+                      <span class="text-[11px] text-slate-400">یاداشت و پێداچوونەوە:</span>
+                      <textarea [ngModel]="currentSlideAnnotation"
+                        (ngModelChange)="saveSlideAnnotation($event)"
+                        rows="2"
+                        class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-amber-100 leading-relaxed focus:border-amber-500/70 outline-none resize-none"
+                        placeholder="یاداشت بۆ خۆت..."></textarea>
+                    </label>
+                    <button type="button" (click)="presentationService.addTimingScheduleSlide(); closeMobileControls()"
+                      class="w-full text-start px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 text-[11px] font-medium border border-slate-800 cursor-pointer">
+                      {{ presentationService.hasTimingScheduleSlide() ? 'نوێکردنەوەی سلایدی خشتەی کات' : '+ زیادکردنی سلایدی خشتەی کات' }}
+                    </button>
+                    <button type="button" (click)="addOrOpenAudienceQaSlide(); closeMobileControls()"
+                      class="w-full text-start px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 text-[11px] font-medium border border-slate-800 cursor-pointer">
+                      {{ presentationService.hasAudienceQaSlide() ? 'نوێکردنەوەی سلایدی ٥ پرسیار و وەڵام' : '+ سلایدی ٥ پرسیار و وەڵام' }}
+                    </button>
+                    <button type="button" (click)="presentationService.addClosingQaSlide(); closeMobileControls()"
+                      class="w-full text-start px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 text-[11px] font-medium border border-slate-800 cursor-pointer">
+                      {{ presentationService.hasClosingQaSlide() ? 'چوون بۆ سلایدی سوپاس و Q&amp;A' : '+ سلایدی سوپاس و Q&amp;A' }}
+                    </button>
+                  </div>
+                </details>
+              </div>
+            }
+          } @else {
+            <!-- Export & Summary Tab -->
+            <div class="flex flex-col gap-3">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-semibold text-slate-300">کورتەی جێبەجێکار</h3>
+                <button type="button" (click)="generateExecutiveSummary()"
+                  [disabled]="isGeneratingSummary() || !presentationService.currentPresentation()"
+                  class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 disabled:opacity-40 cursor-pointer">
+                  {{ isGeneratingSummary() ? 'ئامادەکردن...' : 'دروستکردن بە Gemini' }}
+                </button>
+              </div>
+
+              @if (executiveSummary()) {
+                <p class="text-xs text-slate-300 bg-slate-900 border border-slate-800 rounded-lg p-3 leading-relaxed max-h-40 overflow-y-auto">
+                  {{ executiveSummary() }}
+                </p>
+              }
+            </div>
+
+            <div class="flex flex-col gap-2.5 border-t border-slate-800/80 pt-4">
+              <h3 class="text-xs font-semibold text-slate-300">داگرتن</h3>
+              <div class="grid grid-cols-2 gap-2">
+                <button type="button" (click)="exportToPPTX()"
+                  [disabled]="exportService.isExporting()"
+                  class="bg-emerald-700 hover:bg-emerald-600 disabled:opacity-40 text-white text-xs font-semibold py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer">
+                  <mat-icon class="text-sm">slideshow</mat-icon>
+                  <span>PowerPoint</span>
+                </button>
+                <button type="button" (click)="exportToPDF()"
+                  [disabled]="exportService.isExporting()"
+                  class="bg-rose-700 hover:bg-rose-600 disabled:opacity-40 text-white text-xs font-semibold py-2.5 px-3 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer">
+                  <mat-icon class="text-sm">picture_as_pdf</mat-icon>
+                  <span>PDF</span>
+                </button>
+              </div>
+
+              <div class="grid grid-cols-3 gap-1.5 pt-1">
+                <button type="button" (click)="exportToTextFile()"
+                  class="bg-slate-900 hover:bg-slate-800 text-slate-300 text-[11px] font-medium py-2 rounded-lg border border-slate-800 cursor-pointer">
+                  TXT
+                </button>
+                <button type="button" (click)="exportToMarkdownFile()"
+                  class="bg-slate-900 hover:bg-slate-800 text-slate-300 text-[11px] font-medium py-2 rounded-lg border border-slate-800 cursor-pointer">
+                  Markdown
+                </button>
+                <button type="button" (click)="exportToJsonFile()"
+                  class="bg-slate-900 hover:bg-slate-800 text-slate-300 text-[11px] font-medium py-2 rounded-lg border border-slate-800 cursor-pointer">
+                  JSON
+                </button>
+              </div>
+
+              <label class="mt-1 bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-800 text-xs font-medium py-2.5 rounded-lg flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                <mat-icon class="text-sm text-indigo-400">upload_file</mat-icon>
+                <span>هاوردەکردنی JSON</span>
+                <input type="file" accept=".json,application/json" (change)="importPresentationFromJson($event)" class="hidden" />
+              </label>
+            </div>
+          }
+        </ng-template>
+
+        @if (activeRightTab() === 'review') {
+          <aside class="w-80 border-s border-slate-800/80 overflow-y-auto bg-slate-950 shrink-0 p-3">
+            <app-academic-review-panel />
+          </aside>
+        }
+
+        @if (activeRightTab() === 'research') {
+          <aside class="w-80 border-s border-slate-800/80 overflow-y-auto bg-slate-950 shrink-0 p-3">
+            <app-research-sources-panel />
+          </aside>
+        }
+      </main>
+
+      <!-- Mobile & Tablet View (< lg) -->
+      <main class="flex flex-col lg:hidden flex-1 overflow-hidden relative pb-16">
+        @if (activeMobileView() === 'canvas') {
+          <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
+            <section class="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-slate-900 flex flex-col">
+              <app-slide-canvas class="w-full block" />
+            </section>
+            <div class="border-t border-slate-800/80 bg-slate-950 shrink-0">
+              <app-slide-thumbnails class="w-full block" />
+            </div>
+          </div>
+        }
+
+        @if (activeMobileView() === 'panels') {
+          <div class="flex-1 flex flex-col overflow-hidden bg-slate-950">
+            <div class="grid grid-cols-2 gap-1 p-2 border-b border-slate-800/80 shrink-0">
+              <button type="button"
+                (click)="toggleRightTab('research')"
+                [class]="activeRightTab() === 'research' ? 'bg-slate-800 text-white' : 'text-slate-400'"
+                class="py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+                سەرچاوە
+              </button>
+              <button type="button"
+                (click)="toggleRightTab('review')"
+                [class]="activeRightTab() === 'review' ? 'bg-slate-800 text-white' : 'text-slate-400'"
+                class="py-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+                پشکنین
+              </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-2">
+              @if (activeRightTab() === 'research') {
+                <app-research-sources-panel class="w-full block" />
+              } @else {
+                <app-academic-review-panel class="w-full block" />
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Clean Mobile Bottom Nav -->
+        <nav aria-label="Mobile Navigation" class="fixed bottom-0 left-0 right-0 h-16 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 z-40 px-2 flex items-center justify-around gap-1 pb-safe">
+          <button
+            type="button"
+            (click)="selectMobileView('canvas')"
+            [class]="activeMobileView() === 'canvas' && !isMobileControlsOpen() ? 'text-indigo-400' : 'text-slate-500'"
+            class="flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-1 cursor-pointer">
+            <mat-icon class="text-xl">slideshow</mat-icon>
+            <span class="text-[10px] font-semibold truncate">سلایدەکان</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="toggleMobileControls()"
+            [class]="isMobileControlsOpen() && mobileDrawerMode() === 'controls' ? 'text-indigo-400' : 'text-slate-500'"
+            class="flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-1 cursor-pointer">
+            <mat-icon class="text-xl">auto_awesome</mat-icon>
+            <span class="text-[10px] font-semibold truncate">دروستکردن</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="openMobileDesignControls()"
+            [class]="isMobileControlsOpen() && mobileDrawerMode() === 'design' ? 'text-indigo-400' : 'text-slate-500'"
+            class="flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-1 cursor-pointer">
+            <mat-icon class="text-xl">palette</mat-icon>
+            <span class="text-[10px] font-semibold truncate">دیزاین</span>
+          </button>
+
+          <button
+            type="button"
+            (click)="selectMobileView('panels')"
+            [class]="activeMobileView() === 'panels' && !isMobileControlsOpen() ? 'text-indigo-400' : 'text-slate-500'"
+            class="flex flex-col items-center justify-center gap-0.5 flex-1 min-w-0 py-1 cursor-pointer">
+            <mat-icon class="text-xl">fact_check</mat-icon>
+            <span class="text-[10px] font-semibold truncate">سەرچاوە</span>
+          </button>
+        </nav>
+      </main>
+    </div>
+
+    <!-- Modals & Fullscreen Presenter Overlay -->
+    @if (activeModal() || presentationService.isFullscreenMode()) {
+      <app-presentation-modals
+        [modalType]="activeModal()"
+        [isFullscreenMode]="presentationService.isFullscreenMode()"
+        [currentPresentation]="presentationService.currentPresentation()"
+        [activeSlideIndex]="presentationService.activeSlideIndex()"
+        [slideTheme]="presentationService.slideTheme()"
+        [shareURL]="shareURL"
+        (closeModal)="closeModal()"
+        (toggleFullscreen)="presentationService.isFullscreenMode.set(!presentationService.isFullscreenMode())"
+        (selectSlide)="presentationService.setActiveSlide($event)"
+        (prevSlide)="presentationService.prevSlide()"
+        (nextSlide)="presentationService.nextSlide()"
+        (copyToClipboard)="copyShareLink($event)"
+        (downloadSlideAsImage)="downloadSlideAsPng($event)"
+        (changeSlideTheme)="setSlideTheme($event)" />
+    }
+
+    @if (toastMessage()) {
+      <div role="status" aria-live="polite"
+        class="fixed bottom-20 lg:bottom-6 start-1/2 -translate-x-1/2 z-[110000] bg-slate-900 border border-slate-700 text-slate-100 px-4 py-2 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2">
+        <mat-icon class="text-sm text-emerald-400">check_circle</mat-icon>
+        <span>{{ toastMessage() }}</span>
+      </div>
+    }
+  </div>
+}
+</div>

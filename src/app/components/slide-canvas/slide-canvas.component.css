@@ -1,0 +1,118 @@
+:host {
+  display: block;
+}
+
+.slide-theme-surface {
+  --slide-text-primary: #f8fafc;
+  --slide-text-secondary: #cbd5e1;
+  --slide-text-muted: #94a3b8;
+  --slide-accent: #818cf8;
+  --slide-accent-text: #c7d2fe;
+  --slide-accent-bg: rgba(99, 102, 241, 0.2);
+  --slide-accent-border: rgba(129, 140, 248, 0.35);
+  --slide-card-bg: rgba(255, 255, 255, 0.05);
+  --slide-card-hover-bg: rgba(255, 255, 255, 0.09);
+  --slide-border: rgba(255, 255, 255, 0.12);
+  --slide-divider: rgba(255, 255, 255, 0.1);
+  --slide-track-bg: rgba(30, 41, 59, 0.9);
+  --slide-badge-bg: rgba(16, 185, 129, 0.14);
+  --slide-badge-text: #34d399;
+  --slide-badge-border: rgba(16, 185, 129, 0.3);
+  --slide-trend-up: #34d399;
+  --slide-trend-down: #22d3ee;
+  --slide-placeholder-bg: rgba(15, 23, 42, 0.7);
+  --slide-focus-bg: rgba(30, 41, 59, 0.55);
+  --slide-table-header: #c7d2fe;
+}
+
+.slide-theme-surface[data-slide-theme='cosmic'] {
+  --slide-text-primary: #f8fafc;
+  --slide-text-secondary: #cbd5e1;
+  --slide-text-muted: #94a3b8;
+  --slide-accent: #818cf8;
+  --slide-accent-text: #c7d2fe;
+  --slide-accent-bg: rgba(99, 102, 241, 0.2);
+  --slide-accent-border: rgba(129, 140, 248, 0.35);
+  --slide-card-bg: rgba(255, 255, 255, 0.05);
+  --slide-card-hover-bg: rgba(255, 255, 255, 0.09);
+  --slide-border: rgba(255, 255, 255, 0.12);
+  --slide-divider: rgba(255, 255, 255, 0.1);
+  --slide-track-bg: rgba(30, 41, 59, 0.9);
+  --slide-badge-bg: rgba(16, 185, 129, 0.14);
+  --slide-badge-text: #34d399;
+  --slide-badge-border: rgba(16, 185, 129, 0.3);
+  --slide-trend-up: #34d399;
+  --slide-trend-down: #22d3ee;
+  --slide-placeholder-bg: rgba(15, 23, 42, 0.7);
+  --slide-focus-bg: rgba(30, 41, 59, 0.55);
+  --slide-table-header: #c7d2fe;
+}
+
+.slide-theme-surface[data-slide-theme='sand'] {
+  --slide-text-primary: #1c1917;
+  --slide-text-secondary: #44403c;
+  --slide-text-muted: #57534e;
+  --slide-accent: #78350f;
+  --slide-accent-text: #78350f;
+  --slide-accent-bg: rgba(180, 83, 9, 0.12);
+  --slide-accent-border: rgba(120, 53, 15, 0.28);
+  --slide-card-bg: rgba(255, 255, 255, 0.72);
+  --slide-card-hover-bg: rgba(255, 255, 255, 0.92);
+  --slide-border: rgba(120, 53, 15, 0.2);
+  --slide-divider: rgba(120, 53, 15, 0.16);
+  --slide-track-bg: rgba(214, 211, 209, 0.8);
+  --slide-badge-bg: rgba(5, 150, 105, 0.12);
+  --slide-badge-text: #065f46;
+  --slide-badge-border: rgba(5, 150, 105, 0.3);
+  --slide-trend-up: #047857;
+  --slide-trend-down: #0e7490;
+  --slide-placeholder-bg: rgba(254, 243, 199, 0.6);
+  --slide-focus-bg: rgba(255, 255, 255, 0.9);
+  --slide-table-header: #78350f;
+}
+
+.slide-theme-surface[data-slide-theme='emerald'] {
+  --slide-text-primary: #f0fdf4;
+  --slide-text-secondary: #d1fae5;
+  --slide-text-muted: #a7f3d0;
+  --slide-accent: #34d399;
+  --slide-accent-text: #a7f3d0;
+  --slide-accent-bg: rgba(16, 185, 129, 0.18);
+  --slide-accent-border: rgba(52, 211, 153, 0.35);
+  --slide-card-bg: rgba(255, 255, 255, 0.05);
+  --slide-card-hover-bg: rgba(255, 255, 255, 0.1);
+  --slide-border: rgba(52, 211, 153, 0.22);
+  --slide-divider: rgba(52, 211, 153, 0.16);
+  --slide-track-bg: rgba(6, 78, 59, 0.75);
+  --slide-badge-bg: rgba(16, 185, 129, 0.18);
+  --slide-badge-text: #6ee7b7;
+  --slide-badge-border: rgba(52, 211, 153, 0.35);
+  --slide-trend-up: #6ee7b7;
+  --slide-trend-down: #67e8f9;
+  --slide-placeholder-bg: rgba(2, 44, 34, 0.72);
+  --slide-focus-bg: rgba(6, 78, 59, 0.55);
+  --slide-table-header: #a7f3d0;
+}
+
+.slide-theme-surface[data-slide-theme='charcoal'] {
+  --slide-text-primary: #fafaf9;
+  --slide-text-secondary: #e7e5e4;
+  --slide-text-muted: #a8a29e;
+  --slide-accent: #fbbf24;
+  --slide-accent-text: #fde68a;
+  --slide-accent-bg: rgba(245, 158, 11, 0.16);
+  --slide-accent-border: rgba(251, 191, 36, 0.32);
+  --slide-card-bg: rgba(255, 255, 255, 0.05);
+  --slide-card-hover-bg: rgba(255, 255, 255, 0.09);
+  --slide-border: rgba(255, 255, 255, 0.12);
+  --slide-divider: rgba(255, 255, 255, 0.1);
+  --slide-track-bg: rgba(41, 37, 36, 0.9);
+  --slide-badge-bg: rgba(16, 185, 129, 0.15);
+  --slide-badge-text: #34d399;
+  --slide-badge-border: rgba(16, 185, 129, 0.3);
+  --slide-trend-up: #34d399;
+  --slide-trend-down: #38bdf8;
+  --slide-placeholder-bg: rgba(28, 25, 23, 0.75);
+  --slide-focus-bg: rgba(41, 37, 36, 0.6);
+  --slide-table-header: #fde68a;
+}

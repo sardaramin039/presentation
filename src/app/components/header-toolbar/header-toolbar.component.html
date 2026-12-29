@@ -1,0 +1,140 @@
+<header class="bg-slate-950 text-white border-b border-slate-800/80 font-sans shrink-0 z-30">
+  <div class="px-4 h-14 flex items-center justify-between gap-3">
+
+    <!-- Brand & Library Link -->
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
+        <mat-icon class="text-white text-lg">slideshow</mat-icon>
+      </div>
+      <div class="min-w-0">
+        <h1 class="text-sm font-bold text-white truncate">ئاسۆ ستۆدیۆ</h1>
+        @if (presentationService.currentPresentation()?.title; as activeTitle) {
+          <p class="text-[11px] text-slate-400 truncate max-w-[200px] hidden md:block">{{ activeTitle }}</p>
+        }
+      </div>
+
+      <button
+        type="button"
+        (click)="navigateToDashboard.emit()"
+        class="hidden sm:inline-flex items-center gap-1 ms-2 px-2 py-1 text-xs text-slate-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+        title="پڕۆژەکان و سەرچاوەکانم">
+        <mat-icon class="text-sm">folder_open</mat-icon>
+        <span>پڕۆژەکانم</span>
+      </button>
+    </div>
+
+    <!-- Primary Presentation Actions (Only when a presentation is open) -->
+    @if (presentationService.currentPresentation()) {
+      <div class="flex items-center gap-1.5">
+        <div class="hidden md:flex items-center gap-0.5 me-1">
+          <button type="button" (click)="onUndo()" [disabled]="!presentationService.canUndo()"
+            class="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            title="گەڕانەوە (Ctrl+Z)"
+            aria-label="گەڕانەوە">
+            <mat-icon class="text-base">undo</mat-icon>
+          </button>
+          <button type="button" (click)="onRedo()" [disabled]="!presentationService.canRedo()"
+            class="p-1.5 rounded-lg text-slate-300 hover:bg-slate-800 disabled:opacity-30 transition-colors cursor-pointer disabled:cursor-not-allowed"
+            title="دووبارەکردنەوە (Ctrl+Y)"
+            aria-label="دووبارەکردنەوە">
+            <mat-icon class="text-base">redo</mat-icon>
+          </button>
+        </div>
+
+        <button type="button" (click)="openFullscreen()"
+          class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap"
+          title="پیشاندانی پڕی شاشە">
+          <mat-icon class="text-sm">play_arrow</mat-icon>
+          <span class="hidden sm:inline">پیشاندان</span>
+        </button>
+
+        <button type="button" (click)="onExportPPTX()" [disabled]="exportService.isExporting()"
+          class="bg-slate-900 hover:bg-slate-800 border border-slate-700/80 disabled:opacity-40 text-slate-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+          title="داگرتنی PowerPoint (.pptx)">
+          <mat-icon class="text-sm text-emerald-400">download</mat-icon>
+          <span class="hidden sm:inline">PPTX</span>
+        </button>
+
+        <button type="button" (click)="onExportPDF()" [disabled]="exportService.isExporting()"
+          class="bg-slate-900 hover:bg-slate-800 border border-slate-700/80 disabled:opacity-40 text-slate-100 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1 cursor-pointer disabled:cursor-not-allowed whitespace-nowrap"
+          title="داگرتنی PDF (.pdf)">
+          <mat-icon class="text-sm text-rose-400">picture_as_pdf</mat-icon>
+          <span class="hidden sm:inline">PDF</span>
+        </button>
+
+        <!-- Clean Overflow Menu for Secondary Tools -->
+        <div class="relative">
+          <button type="button" (click)="toggleMoreMenu()"
+            class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
+            title="ئامرازەکانی تر"
+            aria-label="ئامرازەکانی تر"
+            [attr.aria-expanded]="moreMenuOpen()">
+            <mat-icon class="text-lg">more_horiz</mat-icon>
+          </button>
+
+          @if (moreMenuOpen()) {
+            <div (click)="closeMoreMenu()" class="fixed inset-0 z-40" aria-hidden="true"></div>
+            <div class="absolute end-0 mt-2 w-52 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl py-1.5 z-50 text-xs font-medium text-slate-200">
+              <button type="button" (click)="triggerOpenModal('prep')"
+                class="w-full px-3.5 py-2 text-start hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+                <mat-icon class="text-sm text-cyan-400">schedule</mat-icon>
+                <span>کات و پرسیاری بینەران</span>
+              </button>
+              <button type="button" (click)="triggerOpenModal('outline')"
+                class="w-full px-3.5 py-2 text-start hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+                <mat-icon class="text-sm text-teal-400">format_list_bulleted</mat-icon>
+                <span>نەخشەی سلایدەکان</span>
+              </button>
+              <button type="button" (click)="triggerOpenModal('teleprompter')"
+                class="w-full px-3.5 py-2 text-start hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+                <mat-icon class="text-sm text-amber-400">record_voice_over</mat-icon>
+                <span>دۆخی وتارخوێن</span>
+              </button>
+              <button type="button" (click)="triggerOpenModal('share')"
+                class="w-full px-3.5 py-2 text-start hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+                <mat-icon class="text-sm text-indigo-400">share</mat-icon>
+                <span>هاوبەشکردن</span>
+              </button>
+              <button type="button" (click)="triggerOpenModal('shortcuts')"
+                class="w-full px-3.5 py-2 text-start hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+                <mat-icon class="text-sm text-slate-400">keyboard</mat-icon>
+                <span>کورتکراوەکانی کیبۆرد</span>
+              </button>
+              <div class="my-1 border-t border-slate-800"></div>
+              <button type="button" (click)="onToggleDirection()"
+                class="w-full px-3.5 py-2 text-start hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer">
+                <mat-icon class="text-sm text-slate-400">swap_horiz</mat-icon>
+                <span>ئاراستەی دەق ({{ currentDir() === 'rtl' ? 'RTL' : 'LTR' }})</span>
+              </button>
+              <button type="button" (click)="closeMoreMenu(); navigateToDashboard.emit()"
+                class="w-full px-3.5 py-2 text-start hover:bg-slate-800 flex sm:hidden items-center gap-2.5 cursor-pointer">
+                <mat-icon class="text-sm text-slate-400">folder_open</mat-icon>
+                <span>پڕۆژەکان و سەرچاوەکانم</span>
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Inspector Panel Switcher (Desktop) -->
+    <div class="hidden lg:flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800 shrink-0">
+      <button type="button" (click)="tabToggle.emit('design')"
+        [class]="currentTab() === 'design' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'"
+        class="px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap">
+        دیزاین
+      </button>
+      <button type="button" (click)="tabToggle.emit('research')"
+        [class]="currentTab() === 'research' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'"
+        class="px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap">
+        سەرچاوە
+      </button>
+      <button type="button" (click)="tabToggle.emit('review')"
+        [class]="currentTab() === 'review' ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-white'"
+        class="px-3 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap">
+        پشکنین
+      </button>
+    </div>
+
+  </div>
+</header>

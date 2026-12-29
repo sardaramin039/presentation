@@ -1,0 +1,466 @@
+<div class="w-full sm:h-full flex flex-col items-center justify-start sm:justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-4 md:p-6 pb-4 sm:pb-6 sm:overflow-y-auto">
+  @if (actionError()) {
+    <div class="w-full max-w-5xl mb-3 bg-rose-950/90 border border-rose-700/60 text-rose-200 px-4 py-2 rounded-xl text-xs flex items-center justify-between shadow-lg">
+      <div class="flex items-center gap-2">
+        <mat-icon class="text-sm text-rose-400">error_outline</mat-icon>
+        <span>{{ actionError() }}</span>
+      </div>
+      <button type="button" (click)="actionError.set('')" class="text-rose-300 hover:text-white cursor-pointer">
+        <mat-icon class="text-sm">close</mat-icon>
+      </button>
+    </div>
+  }
+
+  @if (activeSlide(); as slide) {
+    <!-- Main Presentation Slide Canvas Container -->
+    <div 
+      [attr.data-slide-theme]="currentTheme()"
+      [class]="currentTheme() === 'sand'
+        ? 'bg-gradient-to-br from-amber-50 via-stone-100 to-amber-100/90 border-amber-300/80'
+        : currentTheme() === 'emerald'
+        ? 'bg-gradient-to-br from-slate-950 via-emerald-950 to-teal-950 border-emerald-500/30'
+        : currentTheme() === 'charcoal'
+        ? 'bg-gradient-to-br from-stone-950 via-zinc-900 to-neutral-950 border-stone-700/60'
+        : 'bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950 border-white/10'"
+      class="slide-theme-surface relative aspect-auto sm:aspect-video w-full max-w-5xl min-h-0 sm:min-h-[340px] rounded-xl sm:rounded-2xl shadow-2xl overflow-visible sm:overflow-hidden p-3.5 sm:p-7 md:p-9 flex flex-col justify-between gap-3 transition-all duration-300 border shrink-0 sm:my-auto text-[var(--slide-text-primary)]">
+      
+      <!-- شریتی خێرای کارلێکەری دیزاین (In-flow so it never overlaps titles on mobile) -->
+      <div class="self-end flex flex-wrap items-center gap-1 bg-slate-900/75 backdrop-blur-sm px-2 py-1 rounded-lg border border-white/10 text-[11px] text-slate-100 shrink-0">
+        <button type="button" (click)="cycleLayout(slide)" class="hover:text-indigo-400 transition cursor-pointer flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/5" title="گۆڕینی نەخشە">
+          <mat-icon class="text-[14px]">dashboard</mat-icon>
+          <span class="hidden sm:inline">نەخشە</span>
+        </button>
+        <span class="opacity-25">|</span>
+        <button type="button" (click)="addPoint(slide)" class="hover:text-cyan-400 transition cursor-pointer flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/5" title="زیادکردنی خاڵ">
+          <mat-icon class="text-[14px]">add</mat-icon>
+          <span class="hidden sm:inline">خاڵی نوێ</span>
+        </button>
+        <span class="opacity-25">|</span>
+        <button type="button" (click)="cycleTheme()" class="hover:text-purple-400 transition cursor-pointer flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/5" title="گۆڕینی تێم">
+          <mat-icon class="text-[14px]">palette</mat-icon>
+          <span class="hidden sm:inline">تێم</span>
+        </button>
+        <span class="opacity-25">|</span>
+        <button type="button" (click)="generateContextualVisual(slide)" [disabled]="isGeneratingVisual()" class="hover:text-emerald-400 disabled:opacity-50 transition cursor-pointer flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/5" title="دروستکردنی هێڵکاری یان وێنەی زانستی بە AI">
+          <mat-icon class="text-[14px]" [class.animate-spin]="isGeneratingVisual()">{{ isGeneratingVisual() ? 'sync' : 'auto_graph' }}</mat-icon>
+          <span class="hidden sm:inline">{{ isGeneratingVisual() ? 'دروستکردن...' : 'وێنەی AI' }}</span>
+        </button>
+        <span class="opacity-25">|</span>
+        <button type="button" (click)="enhanceWithAi(slide)" [disabled]="isRefiningSlide()" class="hover:text-amber-400 disabled:opacity-50 transition cursor-pointer flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-white/5" title="باشترکردنی دەق بە Gemini AI">
+          <mat-icon class="text-[14px] text-amber-400" [class.animate-spin]="isRefiningSlide()">{{ isRefiningSlide() ? 'sync' : 'auto_awesome' }}</mat-icon>
+          <span class="hidden sm:inline">{{ isRefiningSlide() ? 'چاکسازی...' : 'AI' }}</span>
+        </button>
+      </div>
+
+      <!-- سەردێڕی شیاوی دەستکاریکردن (Editable Header) -->
+      <header class="animate-slide-element border-b border-[var(--slide-divider)] pb-2.5">
+        @if (isCurrentSlideAudienceQa()) {
+          <span class="text-[11px] font-bold text-[var(--slide-accent-text)] tracking-wide block mb-1">
+            بەشی کۆتایی · پێشبینیی ٥ پرسیاری گرنگی ئامادەبووان و نموونەی وەڵام
+          </span>
+        } @else if (isCurrentSlideClosingQa()) {
+          <span class="text-[11px] font-bold text-[var(--slide-accent-text)] tracking-wide block mb-1">
+            سلایدی کۆتایی · پرسیار و وەڵام (Q&amp;A) و سوپاسگوزاری
+          </span>
+        }
+        <h2 
+          contenteditable="true"
+          (paste)="onPlainTextPaste($event)"
+          (blur)="updateSlideTitle(slide, $event)"
+          class="text-lg sm:text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--slide-text-primary)] outline-none focus:ring-2 focus:ring-indigo-500/50 rounded px-1 leading-snug">
+          {{ slide.title }}
+        </h2>
+        <p 
+          contenteditable="true"
+          data-placeholder="ژێرناونیشان..."
+          [textContent]="slide.subtitle || ''"
+          (paste)="onPlainTextPaste($event)"
+          (blur)="updateSubtitle(slide, $event)"
+          class="text-xs sm:text-sm text-[var(--slide-text-secondary)] mt-1 outline-none focus:ring-1 focus:ring-indigo-500/40 rounded px-1 empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400/50 empty:before:pointer-events-none"></p>
+      </header>
+
+      <!-- ناوەڕۆکی داینامیکی بەپێی جۆری دیزاینی سلایدەکە (بەبێ هیچ داتای هەڵبەستراو) -->
+      <div class="my-auto py-1 sm:py-3 flex-1 flex items-start sm:items-center overflow-visible sm:overflow-y-auto">
+        @switch (slide.visualData?.layout) {
+
+          <!-- ١. کارتی ئامار و داتا (KPI Stat Cards — تەنها کاتێک ئاماری ڕاستەقینە هەبێت) -->
+          @case ('stat-kpi-dashboard') {
+            @if (hasRealStats(slide)) {
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-5 w-full">
+                @for (stat of slide.visualData?.stats; track $index) {
+                  <div class="animate-slide-element delay-100 p-4 sm:p-5 rounded-2xl bg-[var(--slide-card-bg)] hover:bg-[var(--slide-card-hover-bg)] backdrop-blur-md border border-[var(--slide-border)] hover:border-[var(--slide-accent-border)] transition flex flex-col justify-between">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-xs font-mono text-[var(--slide-text-muted)]">پێوەر {{ $index + 1 }}</span>
+                      @if (stat.trend === 'up') {
+                        <span class="text-[var(--slide-trend-up)] text-xs font-bold flex items-center gap-0.5">▲ زیادبوون</span>
+                      } @else if (stat.trend === 'down') {
+                        <span class="text-[var(--slide-trend-down)] text-xs font-bold flex items-center gap-0.5">▼ کەمکردنەوە</span>
+                      }
+                    </div>
+                    <div 
+                      contenteditable="true"
+                      (paste)="onPlainTextPaste($event)"
+                      (blur)="updateKpiValue(slide, $index, $event)"
+                      class="text-3xl sm:text-4xl md:text-5xl font-black text-[var(--slide-accent)] mb-1 outline-none focus:bg-[var(--slide-focus-bg)] rounded px-1">
+                      {{ stat.value }}
+                    </div>
+                    <div 
+                      contenteditable="true"
+                      (paste)="onPlainTextPaste($event)"
+                      (blur)="updateKpiLabel(slide, $index, $event)"
+                      class="text-xs sm:text-sm text-[var(--slide-text-secondary)] font-medium outline-none focus:bg-[var(--slide-focus-bg)] rounded px-1">
+                      {{ stat.label }}
+                    </div>
+                  </div>
+                }
+              </div>
+            } @else {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 w-full">
+                @for (point of (slide.bulletPoints || []); track $index) {
+                  <div class="animate-slide-element delay-100 p-3.5 sm:p-4 rounded-2xl bg-[var(--slide-card-bg)] border border-[var(--slide-border)] flex items-start gap-3">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--slide-accent-bg)] text-[var(--slide-accent-text)] font-bold text-xs border border-[var(--slide-accent-border)]">
+                      {{ $index + 1 }}
+                    </span>
+                    <div class="flex-1 min-w-0 flex flex-col gap-1">
+                      <p contenteditable="true" (paste)="onPlainTextPaste($event)" (blur)="updateBullet(slide, $index, $event)" class="text-xs sm:text-sm md:text-base text-[var(--slide-text-primary)] leading-relaxed outline-none focus:bg-[var(--slide-focus-bg)] rounded px-1">
+                        {{ point }}
+                      </p>
+                      @if (getPointDuration($index); as ptDur) {
+                        <span class="text-[10px] text-[var(--slide-text-muted)] px-1">
+                          کات: <span class="font-mono tabular-nums" dir="ltr">{{ ptDur }}</span>
+                        </span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          }
+
+          <!-- ٢. چارت و شیکاری داتا (Chart Insight — تەنها کاتێک داتای ژمارەیی ڕاستەقینە هەبێت) -->
+          @case ('chart-insight') {
+            @if (hasRealChart(slide)) {
+              <div class="grid grid-cols-1 md:grid-cols-12 gap-5 w-full items-center">
+                <div class="md:col-span-7 animate-slide-element delay-100 bg-[var(--slide-card-bg)] p-4 sm:p-5 rounded-2xl border border-[var(--slide-border)] space-y-3">
+                  <div class="flex items-center justify-between border-b border-[var(--slide-divider)] pb-2">
+                    <span class="text-xs font-bold text-[var(--slide-text-primary)] flex items-center gap-1.5">
+                      <mat-icon class="text-sm text-[var(--slide-accent)]">bar_chart</mat-icon>
+                      <span>{{ slide.visualData?.chart?.title }}</span>
+                    </span>
+                    <span class="text-[10px] font-bold text-[var(--slide-badge-text)] bg-[var(--slide-badge-bg)] px-2 py-0.5 rounded-full border border-[var(--slide-badge-border)]">داتای زانستی</span>
+                  </div>
+
+                  <div class="space-y-2.5 pt-1">
+                    @for (label of slide.visualData?.chart?.labels; track label; let idx = $index) {
+                      @if (slide.visualData?.chart?.datasets?.[0]?.data?.[idx]; as dataVal) {
+                        <div>
+                          <div class="flex justify-between text-xs text-[var(--slide-text-secondary)] mb-1">
+                            <span>{{ label }}</span>
+                            <span class="font-mono font-bold text-[var(--slide-accent-text)]">{{ dataVal }}</span>
+                          </div>
+                          <div class="w-full bg-[var(--slide-track-bg)] rounded-full h-3 overflow-hidden">
+                            <div 
+                              class="bg-gradient-to-l from-indigo-500 to-cyan-500 h-3 rounded-full transition-all duration-700"
+                              [style.width.%]="getChartBarWidth(slide, idx)">
+                            </div>
+                          </div>
+                        </div>
+                      }
+                    }
+                  </div>
+                </div>
+
+                <!-- Side Key Findings -->
+                <div class="md:col-span-5 space-y-2.5">
+                  @for (point of (slide.bulletPoints || []).slice(0, 3); track $index) {
+                    <div class="animate-slide-element delay-200 p-3 rounded-xl bg-[var(--slide-card-bg)] border border-[var(--slide-border)] flex flex-col gap-1">
+                      <p 
+                        contenteditable="true"
+                        (paste)="onPlainTextPaste($event)"
+                        (blur)="updateBullet(slide, $index, $event)" 
+                        class="text-xs sm:text-sm text-[var(--slide-text-primary)] outline-none focus:bg-[var(--slide-focus-bg)] rounded px-1 leading-relaxed">
+                        {{ point }}
+                      </p>
+                      @if (getPointDuration($index); as ptDur) {
+                        <span class="text-[10px] text-[var(--slide-text-muted)] px-1">
+                          کات: <span class="font-mono tabular-nums" dir="ltr">{{ ptDur }}</span>
+                        </span>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            } @else {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 w-full">
+                @for (point of (slide.bulletPoints || []); track $index) {
+                  <div class="animate-slide-element delay-100 p-3.5 sm:p-4 rounded-2xl bg-[var(--slide-card-bg)] border border-[var(--slide-border)] flex items-start gap-3">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--slide-accent-bg)] text-[var(--slide-accent-text)] font-bold text-xs border border-[var(--slide-accent-border)]">
+                      {{ $index + 1 }}
+                    </span>
+                    <div class="flex-1 min-w-0 flex flex-col gap-1">
+                      <p contenteditable="true" (paste)="onPlainTextPaste($event)" (blur)="updateBullet(slide, $index, $event)" class="text-xs sm:text-sm md:text-base text-[var(--slide-text-primary)] leading-relaxed outline-none focus:bg-[var(--slide-focus-bg)] rounded px-1">
+                        {{ point }}
+                      </p>
+                      @if (getPointDuration($index); as ptDur) {
+                        <span class="text-[10px] text-[var(--slide-text-muted)] px-1">
+                          کات: <span class="font-mono tabular-nums" dir="ltr">{{ ptDur }}</span>
+                        </span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          }
+
+          <!-- ٣. خشتەی بەراوردکاری (Comparison Table) -->
+          @case ('comparison-table') {
+            @if (hasRealTable(slide)) {
+              <div class="w-full overflow-x-auto animate-slide-element delay-100 bg-[var(--slide-card-bg)] rounded-2xl border border-[var(--slide-border)] p-2 sm:p-4">
+                <table class="w-full text-start text-xs sm:text-sm border-collapse">
+                  <thead>
+                    <tr class="border-b border-[var(--slide-divider)] text-[var(--slide-table-header)] font-bold">
+                      @for (header of (slide.visualData?.table?.headers || slide.table?.headers); track header) {
+                        <th class="p-2.5">{{ header }}</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[var(--slide-divider)]">
+                    @for (row of (slide.visualData?.table?.rows || slide.table?.rows); track $index) {
+                      <tr class="hover:bg-[var(--slide-card-hover-bg)] transition">
+                        @for (cell of row; track $index) {
+                          <td class="p-2.5 font-mono text-[var(--slide-text-primary)]">{{ cell }}</td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            } @else {
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 w-full">
+                @for (point of (slide.bulletPoints || []); track $index) {
+                  <div class="animate-slide-element delay-100 p-3.5 sm:p-4 rounded-2xl bg-[var(--slide-card-bg)] border border-[var(--slide-border)] flex items-start gap-3">
+                    <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[var(--slide-accent-bg)] text-[var(--slide-accent-text)] font-bold text-xs border border-[var(--slide-accent-border)]">
+                      {{ $index + 1 }}
+                    </span>
+                    <div class="flex-1 min-w-0 flex flex-col gap-1">
+                      <p contenteditable="true" (paste)="onPlainTextPaste($event)" (blur)="updateBullet(slide, $index, $event)" class="text-xs sm:text-sm md:text-base text-[var(--slide-text-primary)] leading-relaxed outline-none focus:bg-[var(--slide-focus-bg)] rounded px-1">
+                        {{ point }}
+                      </p>
+                      @if (getPointDuration($index); as ptDur) {
+                        <span class="text-[10px] text-[var(--slide-text-muted)] px-1">
+                          کات: <span class="font-mono tabular-nums" dir="ltr">{{ ptDur }}</span>
+                        </span>
+                      }
+                    </div>
+                  </div>
+                }
+              </div>
+            }
+          }
+
+          <!-- ٤. قۆناغەکان و هێڵی کاتی (Process Timeline) -->
+          @case ('process-timeline') {
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 w-full">
+              @for (point of (slide.bulletPoints || []); track $index) {
+                <div class="animate-slide-element delay-100 p-4 rounded-2xl bg-[var(--slide-card-bg)] hover:bg-[var(--slide-card-hover-bg)] border border-[var(--slide-border)] space-y-2 relative overflow-hidden">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                      <span class="w-7 h-7 rounded-full bg-[var(--slide-accent-bg)] text-[var(--slide-accent-text)] flex items-center justify-center font-bold text-xs border border-[var(--slide-accent-border)]">
+                        {{ $index + 1 }}
+                      </span>
+                      <span class="text-xs font-bold text-[var(--slide-text-secondary)]">قۆناغی {{ $index + 1 }}</span>
+                    </div>
+                    @if (getPointDuration($index); as ptDur) {
+                      <span class="text-[10px] font-mono tabular-nums text-[var(--slide-text-muted)]" dir="ltr">
+                        {{ ptDur }}
+                      </span>
+                    }
+                  </div>
+                  <p 
+                    contenteditable="true"
+                    (paste)="onPlainTextPaste($event)"
+                    (blur)="updateBullet(slide, $index, $event)" 
+                    class="text-xs sm:text-sm text-[var(--slide-text-primary)] leading-relaxed outline-none focus:bg-[var(--slide-focus-bg)] rounded px-1">
+                    {{ point }}
+                  </p>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- ٥. نیوە وێنە و نیوە دەق (Hero Split Image) -->
+          @case ('hero-split-image') {
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-6 w-full items-center">
+              <div class="md:col-span-7 space-y-2.5">
+                @for (point of (slide.bulletPoints || []); track $index) {
+                  <div class="animate-slide-element delay-100 p-3 sm:p-4 rounded-xl bg-[var(--slide-card-bg)] border border-[var(--slide-border)] flex flex-col gap-1">
+                    <p 
+                      contenteditable="true"
+                      (paste)="onPlainTextPaste($event)"
+                      (blur)="updateBullet(slide, $index, $event)" 
+                      class="text-xs sm:text-sm md:text-base text-[var(--slide-text-primary)] outline-none focus:bg-[var(--slide-focus-bg)] rounded px-1 leading-relaxed">
+                      {{ point }}
+                    </p>
+                    @if (getPointDuration($index); as ptDur) {
+                      <span class="text-[10px] text-[var(--slide-text-muted)] px-1">
+                        کات: <span class="font-mono tabular-nums" dir="ltr">{{ ptDur }}</span>
+                      </span>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="md:col-span-5 animate-slide-element delay-200">
+                @if (getValidVisualUrl(slide); as visualUrl) {
+                  <img 
+                    [src]="visualUrl" 
+                    [alt]="slide.visualData?.image?.alt || slide.title" 
+                    referrerpolicy="no-referrer" 
+                    class="w-full h-48 sm:h-56 md:h-64 object-cover rounded-2xl shadow-xl border border-[var(--slide-border)] bg-slate-950/60" />
+                } @else {
+                  <div class="w-full h-48 sm:h-56 rounded-2xl bg-[var(--slide-placeholder-bg)] border border-dashed border-[var(--slide-accent-border)] flex flex-col items-center justify-center text-[var(--slide-text-secondary)] p-4 text-center gap-2.5">
+                    <mat-icon class="text-3xl text-[var(--slide-accent)]">schema</mat-icon>
+                    <p class="text-xs font-semibold leading-relaxed">
+                      {{ slide.visualSuggestion || 'هێڵکاری یان وێنەی زانستی بۆ ئەم سلایدە هێشتا دروست نەکراوە.' }}
+                    </p>
+                    <button
+                      type="button"
+                      (click)="generateContextualVisual(slide)"
+                      [disabled]="isGeneratingVisual()"
+                      class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow">
+                      <mat-icon class="text-sm" [class.animate-spin]="isGeneratingVisual()">{{ isGeneratingVisual() ? 'sync' : 'auto_awesome' }}</mat-icon>
+                      <span>{{ isGeneratingVisual() ? 'دروستکردن بە AI...' : 'دروستکردنی هێڵکاری بە AI' }}</span>
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- ٦. بنەڕەتی: کارتی مۆدێرن (Bento Grid) -->
+          @default {
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 w-full">
+              @for (point of (slide.bulletPoints || []); track $index) {
+                <div class="animate-slide-element delay-100 group p-3.5 sm:p-4.5 rounded-2xl bg-[var(--slide-card-bg)] hover:bg-[var(--slide-card-hover-bg)] backdrop-blur-sm border border-[var(--slide-border)] transition flex items-start gap-3">
+                  <span class="flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--slide-accent-bg)] text-[var(--slide-accent-text)] font-bold text-xs sm:text-sm border border-[var(--slide-accent-border)]">
+                    {{ $index + 1 }}
+                  </span>
+                  <div class="flex-1 min-w-0 flex flex-col gap-1">
+                    <p 
+                      contenteditable="true"
+                      (paste)="onPlainTextPaste($event)"
+                      (blur)="updateBullet(slide, $index, $event)"
+                      class="text-xs sm:text-sm md:text-base text-[var(--slide-text-primary)] leading-relaxed outline-none focus:bg-[var(--slide-focus-bg)] rounded px-1">
+                      {{ point }}
+                    </p>
+                    @if (getPointDuration($index); as ptDur) {
+                      <span class="text-[10px] text-[var(--slide-text-muted)] px-1">
+                        کات: <span class="font-mono tabular-nums" dir="ltr">{{ ptDur }}</span>
+                      </span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
+        }
+      </div>
+
+      <!-- ژێرپەڕە و سەرچاوە زانستییەکان (Citations Footer) -->
+      <footer class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--slide-text-secondary)] pt-2 border-t border-[var(--slide-divider)] shrink-0">
+        <div class="truncate max-w-full sm:max-w-xl">
+          @if (slide.citations && slide.citations.length > 0) {
+            <span>📚 سەرچاوەکان: {{ slide.citations.join(' • ') }}</span>
+          } @else if (slide.sources && slide.sources.length > 0) {
+            <span>📚 سەرچاوەکان: {{ slide.sources.join(' • ') }}</span>
+          } @else {
+            <span>سەکۆی ئاسۆ • داڕشتنی پرێزێنتەیشنی ئەکادیمی</span>
+          }
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          @if (activeSlideTiming(); as st) {
+            <span class="text-[10px] font-bold text-[var(--slide-accent-text)] flex items-center gap-1 tabular-nums" title="خەمڵاندنی کاتی ئەم سلایدە">
+              <span>{{ formatSuggestedMinutes(st.allocatedSeconds) }}</span>
+              <span class="text-[var(--slide-text-muted)] font-normal" dir="ltr">({{ st.startTime }}–{{ st.endTime }})</span>
+            </span>
+          }
+          <span class="tabular-nums bg-[var(--slide-card-bg)] text-[var(--slide-text-primary)] border border-[var(--slide-border)] px-2 py-0.5 rounded-md text-[10px] font-semibold">
+            {{ activeSlideIndex() + 1 }} / {{ totalSlidesCount() }}
+          </span>
+        </div>
+      </footer>
+    </div>
+
+    <!-- دوگمەکانی چوونە پێش و گەڕانەوە (Slide Navigation Bar) لە خوارەوەی سلایدەکە -->
+    <div class="w-full max-w-2xl mx-auto flex flex-wrap items-center justify-center gap-2 shrink-0">
+      <nav aria-label="Slide Navigation" class="flex-1 min-w-0 max-w-lg flex items-center justify-between gap-2 bg-slate-900/90 backdrop-blur-md px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl border border-white/10 shadow-lg text-xs">
+        <button 
+          type="button" 
+          (click)="prevSlide()"
+          [disabled]="activeSlideIndex() === 0"
+          [class.opacity-40]="activeSlideIndex() === 0"
+          class="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/5 transition-all cursor-pointer disabled:cursor-not-allowed shrink-0"
+          aria-label="سلایدی پێشوو">
+          <mat-icon class="text-sm rtl:rotate-180">arrow_back</mat-icon>
+          <span class="hidden sm:inline">سلایدی پێشوو</span>
+        </button>
+
+        <!-- Slide Counter and Total Duration -->
+        <div class="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-center min-w-0 tabular-nums">
+          <span class="font-bold text-slate-200 text-xs whitespace-nowrap">
+            سلایدی <span class="text-indigo-400">{{ activeSlideIndex() + 1 }}</span> لە <span>{{ totalSlidesCount() }}</span>
+          </span>
+          @if (totalPresentationMinutes() > 0) {
+            <span class="text-slate-600 hidden sm:inline">·</span>
+            <span class="text-[11px] font-semibold text-cyan-300 whitespace-nowrap">
+              کۆی کات: <span>{{ totalPresentationMinutes() }}</span> خولەک
+            </span>
+          }
+        </div>
+
+        <button 
+          type="button" 
+          (click)="nextSlide()"
+          [disabled]="activeSlideIndex() >= totalSlidesCount() - 1"
+          [class.opacity-40]="activeSlideIndex() >= totalSlidesCount() - 1"
+          class="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/5 transition-all cursor-pointer disabled:cursor-not-allowed shrink-0"
+          aria-label="سلایدی دواتر">
+          <span class="hidden sm:inline">سلایدی دواتر</span>
+          <mat-icon class="text-sm rtl:rotate-180">arrow_forward</mat-icon>
+        </button>
+      </nav>
+
+      @if (!hasClosingQaSlide()) {
+        <button
+          type="button"
+          (click)="addOrJumpClosingQaSlide()"
+          class="bg-indigo-950/80 hover:bg-indigo-900/90 text-indigo-200 border border-indigo-500/30 px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-lg">
+          <mat-icon class="text-sm text-indigo-300">add_comment</mat-icon>
+          <span>+ سلایدی Q&amp;A و سوپاس</span>
+        </button>
+      }
+    </div>
+
+    <!-- Real Slide Readiness Strip -->
+    @if (slideReadiness(); as r) {
+      <div class="w-full max-w-2xl mx-auto pb-1 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-400 shrink-0 tabular-nums">
+        <span class="flex items-center gap-1 font-semibold"
+          [class]="r.score >= 80 ? 'text-emerald-300' : r.score >= 60 ? 'text-amber-300' : 'text-slate-300'">
+          <mat-icon class="text-[13px]">{{ r.score >= 80 ? 'verified' : 'fact_check' }}</mat-icon>
+          <span>ئامادەیی سلاید: {{ r.score }}%</span>
+        </span>
+        <span class="text-slate-700">·</span>
+        <span>{{ r.wordCount }} وشە</span>
+        @if (r.missingItems.length > 0) {
+          <span class="text-slate-700">·</span>
+          <span class="text-slate-400">کەمە: {{ r.missingItems.join('، ') }}</span>
+        }
+      </div>
+    }
+  } @else {
+    <div class="text-center text-slate-400 p-12 my-auto">
+      <mat-icon class="text-4xl text-slate-600 mb-2">slideshow</mat-icon>
+      <p class="text-base">هیچ سلایدێک هەڵنەبژێردراوە یان هێشتا دروست نەکراوە.</p>
+    </div>
+  }
+</div>

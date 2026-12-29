@@ -1,0 +1,195 @@
+<div class="min-h-screen w-full bg-slate-950 text-slate-100 font-sans flex flex-col">
+  <!-- Clean Top Bar -->
+  <header class="sticky top-0 z-20 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
+        <mat-icon class="text-white text-lg">slideshow</mat-icon>
+      </div>
+      <h1 class="text-base font-bold text-white truncate">ئاسۆ ستۆدیۆ</h1>
+    </div>
+
+    <div class="flex items-center gap-1 p-1 bg-slate-900 rounded-lg border border-slate-800">
+      @for (item of navItems; track item.id) {
+        <button
+          type="button"
+          (click)="activeTab.set(item.id)"
+          [class]="activeTab() === item.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'"
+          class="px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
+          <mat-icon class="text-sm">{{ item.icon }}</mat-icon>
+          <span>{{ item.label }}</span>
+        </button>
+      }
+    </div>
+
+    <button
+      type="button"
+      (click)="launchStudio()"
+      class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0">
+      <mat-icon class="text-sm">arrow_back</mat-icon>
+      <span>گەڕانەوە بۆ ستۆدیۆ</span>
+    </button>
+  </header>
+
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 py-8 space-y-6">
+    @if (referenceFeedback()) {
+      <div class="px-4 py-2.5 rounded-lg bg-emerald-950/70 border border-emerald-700/50 text-emerald-200 text-xs font-medium flex items-center justify-between">
+        <span>{{ referenceFeedback() }}</span>
+        <button type="button" (click)="referenceFeedback.set('')" class="text-emerald-300 hover:text-white cursor-pointer">
+          <mat-icon class="text-sm">close</mat-icon>
+        </button>
+      </div>
+    }
+
+    <!-- Simple Search Filter -->
+    <div class="flex items-center gap-3">
+      <div class="relative flex-1 max-w-md">
+        <mat-icon class="text-base text-slate-500 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none">search</mat-icon>
+        <input
+          type="search"
+          [value]="searchQuery()"
+          (input)="searchQuery.set($any($event.target).value)"
+          [placeholder]="activeTab() === 'presentations' ? 'گەڕان لە پڕۆژەکانم...' : 'گەڕان لە سەرچاوەکانم...'"
+          class="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-lg ps-9 pe-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none" />
+      </div>
+    </div>
+
+    <!-- Tab 1: Saved Presentations -->
+    @if (activeTab() === 'presentations') {
+      <section class="space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
+          <h2 class="text-lg font-bold text-white">پڕۆژە هەڵگیراوەکان</h2>
+          <button
+            type="button"
+            (click)="launchStudio()"
+            class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 cursor-pointer">
+            <mat-icon class="text-sm">add</mat-icon>
+            <span>دروستکردنی نوێ</span>
+          </button>
+        </div>
+
+        @if (filteredPresentations().length > 0) {
+          <div class="divide-y divide-slate-800/80 border border-slate-800/80 rounded-xl overflow-hidden bg-slate-900/40">
+            @for (pres of filteredPresentations(); track pres.id) {
+              <div
+                role="button"
+                tabindex="0"
+                (click)="openPresentation(pres)"
+                (keydown.enter)="openPresentation(pres)"
+                (keydown.space)="$event.preventDefault(); openPresentation(pres)"
+                class="flex items-center justify-between gap-4 px-5 py-4 hover:bg-slate-900 transition-colors cursor-pointer">
+                <div class="min-w-0 flex-1 space-y-1">
+                  <h3 class="text-sm font-bold text-white truncate">{{ pres.title }}</h3>
+                  <p class="text-xs text-slate-400">
+                    {{ getLevelLabel(pres.academicLevel) }}
+                    <span aria-hidden="true"> · </span>
+                    {{ pres.slides?.length || 0 }} سلاید
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  (click)="deletePresentation(pres.id, $event)"
+                  class="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                  title="سڕینەوە"
+                  aria-label="سڕینەوە">
+                  <mat-icon class="text-base">delete_outline</mat-icon>
+                </button>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="py-16 text-center space-y-3 border border-dashed border-slate-800 rounded-xl">
+            <mat-icon class="text-4xl text-slate-600">slideshow</mat-icon>
+            <p class="text-sm text-slate-400">هێشتا هیچ پڕۆژەیەک هەڵنەگیراوە.</p>
+            <button
+              type="button"
+              (click)="launchStudio()"
+              class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+              دەستپێکردن لە ستۆدیۆ
+            </button>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- Tab 2: Local Saved Sources & Citation Formatter -->
+    @if (activeTab() === 'sources') {
+      <section class="space-y-6">
+        <div class="border-b border-slate-800/80 pb-3">
+          <h2 class="text-lg font-bold text-white">سەرچاوە تۆمارکراوەکان و فۆرماتی ئاماژە</h2>
+          <p class="text-xs text-slate-400 mt-1">سەرچاوەکانت لە ناو ستۆدیۆ (بەشی سەرچاوە) زیاد بکە و لێرە بە ستانداردی APA7، IEEE، MLA9، Chicago یان Harvard کۆپیان بکە.</p>
+        </div>
+
+        @if (localArticles().length > 0) {
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="divide-y divide-slate-800/80 border border-slate-800/80 rounded-xl overflow-hidden bg-slate-900/40">
+              @for (article of localArticles(); track article.id) {
+                <button
+                  type="button"
+                  (click)="selectedArticle.set(article)"
+                  [class]="citationTargetArticle()?.id === article.id ? 'bg-slate-800/80' : 'hover:bg-slate-900'"
+                  class="w-full text-start px-4 py-3.5 transition-colors cursor-pointer space-y-1">
+                  <div class="text-sm font-semibold text-white line-clamp-1">{{ article.title }}</div>
+                  <div class="text-xs text-slate-400 truncate">
+                    {{ article.author }}
+                    @if (article.year) {
+                      <span aria-hidden="true"> · </span>
+                      <span>{{ article.year }}</span>
+                    }
+                  </div>
+                </button>
+              }
+            </div>
+
+            @if (citationTargetArticle(); as target) {
+              <div class="space-y-4">
+                <div class="flex flex-wrap gap-1.5">
+                  @for (st of citationStyles; track st) {
+                    <button
+                      type="button"
+                      (click)="citationStyle.set(st)"
+                      [class]="citationStyle() === st ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'"
+                      class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer">
+                      {{ st }}
+                    </button>
+                  }
+                </div>
+
+                <div dir="ltr" class="p-4 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 leading-relaxed font-mono select-all text-left">
+                  {{ formattedCitation() }}
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    (click)="copyCitation()"
+                    class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                    <mat-icon class="text-sm">{{ copiedCitation() ? 'check' : 'content_copy' }}</mat-icon>
+                    <span>{{ copiedCitation() ? 'کۆپیکرا' : 'کۆپیکردن' }}</span>
+                  </button>
+                  <button
+                    type="button"
+                    (click)="insertReferenceToPresentation(target)"
+                    class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
+                    <mat-icon class="text-sm">playlist_add</mat-icon>
+                    <span>زیادکردن بۆ سلایدەکان</span>
+                  </button>
+                </div>
+              </div>
+            }
+          </div>
+        } @else {
+          <div class="py-16 text-center space-y-3 border border-dashed border-slate-800 rounded-xl">
+            <mat-icon class="text-4xl text-slate-600">menu_book</mat-icon>
+            <p class="text-sm text-slate-400">هیچ سەرچاوەیەک تۆمار نەکراوە.</p>
+            <button
+              type="button"
+              (click)="launchStudio()"
+              class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
+              زیادکردنی سەرچاوە لە ستۆدیۆ
+            </button>
+          </div>
+        }
+      </section>
+    }
+  </main>
+</div>

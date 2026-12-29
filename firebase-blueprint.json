@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "User profile and personal settings (role field is server-managed only)",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Server-managed authorization role; read-only to clients"
+        }
+      },
+      "required": ["userId"]
+    },
+    "UserPreferences": {
+      "title": "User Preferences",
+      "description": "Server-managed subscription tier and daily generation quota (read-only to clients)",
+      "type": "object",
+      "properties": {
+        "isPremiumUser": {
+          "type": "boolean"
+        },
+        "subscriptionTier": {
+          "type": "string",
+          "enum": ["free", "pro"]
+        },
+        "dailyGenerationsCount": {
+          "type": "number"
+        },
+        "lastGenerationDate": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": ["isPremiumUser", "dailyGenerationsCount"]
+    },
+    "Workspace": {
+      "title": "Project Workspace",
+      "description": "Collaborative project workspace and metadata",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        }
+      },
+      "required": ["title", "ownerId", "createdAt"]
+    },
+    "Slide": {
+      "title": "Presentation Slide",
+      "description": "Individual slide content, speaker notes, layout, and optional visual/source metadata",
+      "type": "object",
+      "properties": {
+        "slideNumber": {
+          "type": "integer"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "points": {
+          "type": "array"
+        },
+        "bulletPoints": {
+          "type": "array"
+        },
+        "speakerNotes": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "visualSuggestion": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "svgDiagram": {
+          "type": "string",
+          "maxLength": 50000
+        },
+        "sources": {
+          "type": "array"
+        },
+        "citations": {
+          "type": "array"
+        },
+        "dataStats": {
+          "type": "array"
+        },
+        "visualData": {
+          "type": "object"
+        }
+      },
+      "required": ["slideNumber", "title", "points", "speakerNotes", "visualSuggestion"]
+    },
+    "Annotation": {
+      "title": "Slide Annotations Map",
+      "description": "Per-slide annotation notes indexed by slide index",
+      "type": "object",
+      "properties": {}
+    },
+    "Presentation": {
+      "title": "Presentation Deck",
+      "description": "A generated Kurdish presentation including slides, themes, annotations, and verified references",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "topic": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "academicLevel": {
+          "type": "string",
+          "enum": ["qutabxana", "bachelor", "postgrad"],
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "slides": {
+          "type": "array"
+        },
+        "executiveSummary": {
+          "type": "string",
+          "maxLength": 10000
+        },
+        "slideTheme": {
+          "type": "string",
+          "enum": ["cosmic", "sand", "emerald", "charcoal"],
+          "maxLength": 32
+        },
+        "exportTheme": {
+          "type": "string",
+          "enum": ["professional", "academic", "creative"],
+          "maxLength": 32
+        },
+        "transitionStyle": {
+          "type": "string",
+          "enum": ["fade", "slide", "push"],
+          "maxLength": 32
+        },
+        "annotations": {
+          "$ref": "#/entities/Annotation",
+          "description": "Map of slide index to user annotation text"
+        },
+        "verifiedReferences": {
+          "type": "array",
+          "description": "List of verified APA/academic reference strings"
+        }
+      },
+      "required": ["id", "title", "topic", "academicLevel", "createdAt", "slides"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile collection"
+    },
+    "/users/{userId}/presentations/{presentationId}": {
+      "schema": "Presentation",
+      "description": "User-scoped presentation slide decks"
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": "UserPreferences",
+      "description": "User-scoped subscription and daily limit preferences (server-written, client read-only)"
+    },
+    "/workspaces/{workspaceId}": {
+      "schema": "Workspace",
+      "description": "Workspaces and collaborative project collections"
+    },
+    "/presentations/{presentationId}": {
+      "schema": "Presentation",
+      "description": "User-created presentation slide decks"
+    }
+  }
+}

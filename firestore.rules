@@ -1,0 +1,199 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Protected billing/quota/RBAC fields may only be mutated via server-side Admin SDK
+    function hasNoProtectedBillingFields(data) {
+      return !data.keys().hasAny([
+        'isPremiumUser',
+        'subscriptionTier',
+        'dailyGenerationsCount',
+        'lastGenerationDate',
+        'role'
+      ]);
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['userId'])
+        && data.keys().hasOnly(['userId', 'email', 'displayName', 'createdAt', 'photoURL'])
+        && hasNoProtectedBillingFields(data)
+        && data.userId is string && data.userId == userId && data.userId.size() <= 128
+        && (!('email' in data) || (data.email is string && data.email.size() <= 256))
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 128))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 64));
+    }
+
+    function isValidPresentationFields(data) {
+      return data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.topic is string && data.topic.size() <= 300
+        && data.academicLevel in ['qutabxana', 'bachelor', 'postgrad']
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.slides is list && data.slides.size() >= 1 && data.slides.size() <= 30 && data.slides[0] is map
+        && (!('executiveSummary' in data) || (data.executiveSummary is string && data.executiveSummary.size() <= 10000))
+        && (!('slideTheme' in data) || (data.slideTheme is string && data.slideTheme in ['cosmic', 'sand', 'emerald', 'charcoal']))
+        && (!('exportTheme' in data) || (data.exportTheme is string && data.exportTheme in ['professional', 'academic', 'creative']))
+        && (!('transitionStyle' in data) || (data.transitionStyle is string && data.transitionStyle in ['fade', 'slide', 'push']))
+        && (!('annotations' in data) || (data.annotations is map && data.annotations.size() <= 50))
+        && (!('verifiedReferences' in data) || (data.verifiedReferences is list && data.verifiedReferences.size() <= 50));
+    }
+
+    function isValidUserPresentation(data) {
+      return data.keys().hasAll(['id', 'title', 'topic', 'academicLevel', 'createdAt', 'slides'])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'title',
+          'topic',
+          'academicLevel',
+          'createdAt',
+          'slides',
+          'executiveSummary',
+          'slideTheme',
+          'exportTheme',
+          'transitionStyle',
+          'annotations',
+          'verifiedReferences'
+        ])
+        && (!('userId' in data) || (data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128))
+        && isValidPresentationFields(data);
+    }
+
+    function isValidWorkspace(data) {
+      return data.keys().hasAll(['title', 'ownerId', 'createdAt'])
+        && data.keys().hasOnly(['title', 'ownerId', 'createdAt', 'description'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000));
+    }
+
+    function isValidRootPresentation(data) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'topic', 'academicLevel', 'createdAt', 'slides'])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'title',
+          'topic',
+          'academicLevel',
+          'createdAt',
+          'slides',
+          'executiveSummary',
+          'slideTheme',
+          'exportTheme',
+          'transitionStyle',
+          'annotations',
+          'verifiedReferences'
+        ])
+        && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128
+        && isValidPresentationFields(data);
+    }
+
+    // 1. User Profiles & Nested Collections
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isVerifiedUser() && isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId)
+                    && isVerifiedUser()
+                    && isValidUserProfile(incoming(), userId)
+                    && incoming().userId == existing().userId
+                    && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
+                    && !incoming().diff(existing()).affectedKeys().hasAny([
+                      'isPremiumUser',
+                      'subscriptionTier',
+                      'dailyGenerationsCount',
+                      'lastGenerationDate',
+                      'role'
+                    ]);
+      allow delete: if isOwner(userId);
+
+      match /presentations/{presentationId} {
+        allow get: if isOwner(userId) && isValidId(presentationId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId)
+                      && isVerifiedUser()
+                      && isValidId(presentationId)
+                      && isValidUserPresentation(incoming())
+                      && incoming().id == presentationId;
+        allow update: if isOwner(userId)
+                      && isVerifiedUser()
+                      && isValidId(presentationId)
+                      && isValidUserPresentation(incoming())
+                      && incoming().id == existing().id
+                      && incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId) && isValidId(presentationId);
+      }
+
+      // Billing & quota preferences are strictly read-only to client SDKs; only Admin SDK may mutate them
+      match /preferences/{prefId} {
+        allow get: if isOwner(userId) && isValidId(prefId);
+        allow list: if false;
+        allow create, update, delete: if false;
+      }
+    }
+
+    // 2. Project Workspaces
+    match /workspaces/{workspaceId} {
+      allow get: if isSignedIn() && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      allow create: if isVerifiedUser() && isValidId(workspaceId) && isValidWorkspace(incoming());
+      allow update: if isVerifiedUser()
+                    && isValidId(workspaceId)
+                    && isValidWorkspace(incoming())
+                    && existing().ownerId == request.auth.uid
+                    && incoming().ownerId == existing().ownerId
+                    && incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(workspaceId) && existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Root Presentations Collection
+    match /presentations/{presentationId} {
+      allow get: if isSignedIn() && isValidId(presentationId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+                    && isValidId(presentationId)
+                    && isValidRootPresentation(incoming())
+                    && incoming().id == presentationId;
+      allow update: if isVerifiedUser()
+                    && isValidId(presentationId)
+                    && isValidRootPresentation(incoming())
+                    && existing().userId == request.auth.uid
+                    && incoming().userId == existing().userId
+                    && incoming().id == existing().id
+                    && incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(presentationId) && existing().userId == request.auth.uid;
+    }
+  }
+}

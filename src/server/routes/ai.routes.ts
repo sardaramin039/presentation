@@ -1,0 +1,836 @@
+import { Router, Request, Response } from 'express';
+import { GoogleGenAI } from '@google/genai';
+import { PromptInjectionDefense } from '../../app/core/utils/prompt-injection-defense.utils';
+import {
+  enforceAndConsumeGenerationQuota,
+  getQuotaStatusForRequest,
+  refundGenerationQuota
+} from '../services/quota.service';
+
+export const aiRouter = Router();
+
+const VALID_ACADEMIC_LEVELS = ['qutabxana', 'bachelor', 'postgrad'] as const;
+type ValidAcademicLevel = typeof VALID_ACADEMIC_LEVELS[number];
+
+function sanitizeString(input: unknown, maxLength = 300): string {
+  if (typeof input !== 'string') return '';
+  return input.trim().slice(0, maxLength);
+}
+
+function sanitizeAcademicLevel(level: unknown): ValidAcademicLevel {
+  const str = typeof level === 'string' ? level.trim() : '';
+  if (VALID_ACADEMIC_LEVELS.includes(str as ValidAcademicLevel)) {
+    return str as ValidAcademicLevel;
+  }
+  return 'bachelor';
+}
+
+function sanitizeSlideCount(count: unknown): number {
+  const parsed = typeof count === 'number' ? count : parseInt(String(count), 10);
+  if (isNaN(parsed)) return 6;
+  return Math.max(3, Math.min(15, parsed));
+}
+
+class UpstreamAiError extends Error {
+  constructor(
+    public readonly statusCode: number,
+    public readonly code: string,
+    message: string
+  ) {
+    super(message);
+    this.name = 'UpstreamAiError';
+  }
+}
+
+function classifyUpstreamError(error: unknown): UpstreamAiError | null {
+  if (error instanceof UpstreamAiError) return error;
+
+  const status =
+    typeof error === 'object' && error !== null && 'status' in error
+      ? Number((error as { status?: unknown }).status)
+      : NaN;
+  const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+  const upperMsg = rawMessage.toUpperCase();
+
+  const isAuthKeyError =
+    status === 401 ||
+    upperMsg.includes('UNAUTHENTICATED') ||
+    upperMsg.includes('API_KEY_INVALID') ||
+    upperMsg.includes('API KEY NOT VALID') ||
+    upperMsg.includes('ACCESS_TOKEN_TYPE_UNSUPPORTED') ||
+    upperMsg.includes('GEMINI_API_KEY IS NOT DEFINED');
+
+  if (isAuthKeyError) {
+    return new UpstreamAiError(
+      401,
+      'API_KEY_INVALID',
+      'کلیلی GEMINI_API_KEY نادروستە یان پشتگیری نەکراوە. تکایە لە بەشی Settings > Secrets کلیلێکی دروستی Gemini دابنێ.'
+    );
+  }
+
+  const isPermissionError = status === 403 || upperMsg.includes('PERMISSION_DENIED');
+  if (isPermissionError) {
+    return new UpstreamAiError(
+      403,
+      'PERMISSION_DENIED',
+      'کلیلی GEMINI_API_KEY مۆڵەتی دەستگەیشتنی بەم خزمەتگوزارییە نییە. تکایە لە بەشی Settings > Secrets بیپشکنە.'
+    );
+  }
+
+  const isRateLimited = status === 429 || upperMsg.includes('RESOURCE_EXHAUSTED');
+  if (isRateLimited) {
+    return new UpstreamAiError(
+      429,
+      'UPSTREAM_RATE_LIMITED',
+      'سنووری بەکارهێنانی APIی Gemini تەواو بووە. تکایە کەمێک چاوەڕێ بکە یان کلیلی خۆت لە Settings > Secrets نوێ بکەرەوە.'
+    );
+  }
+
+  return null;
+}
+
+function sendAiErrorResponse(res: Response, error: unknown, context: string): Response {
+  const classified = classifyUpstreamError(error);
+  if (classified) {
+    console.warn(`[AI:${context}] ${classified.code} (${classified.statusCode}): ${classified.message}`);
+    return res.status(classified.statusCode).json({
+      error: classified.message,
+      code: classified.code
+    });
+  }
+
+  console.error(`Error ${context}:`, error);
+
+  if (error instanceof Error) {
+    const msg = error.message;
+    if (
+      msg.includes('GEMINI_API_KEY') ||
+      msg.includes('apiKey') ||
+      msg.toLowerCase().includes('bearer') ||
+      msg.includes('{"error"')
+    ) {
+      return res.status(502).json({
+        error: 'کێشەیەک لە ڕێکخستن یان پەیوەندی بە سێرڤەری ژیریی دەستکرددا هەیە.',
+        code: 'UPSTREAM_AI_ERROR'
+      });
+    }
+    return res.status(502).json({ error: msg, code: 'UPSTREAM_AI_ERROR' });
+  }
+
+  return res.status(502).json({
+    error: 'هەڵەیەکی نەزانراو لە ڕاژەکار ڕوویدا.',
+    code: 'UPSTREAM_AI_ERROR'
+  });
+}
+
+function inspectAndBoundInput(rawInput: unknown, maxLength: number, tag: string): { blocked: boolean; text: string } {
+  const cleanStr = sanitizeString(rawInput, maxLength);
+  if (!cleanStr) return { blocked: false, text: '' };
+
+  const check = PromptInjectionDefense.inspectAndSanitize(cleanStr);
+  if (check.action === 'block') {
+    return { blocked: true, text: '' };
+  }
+  return {
+    blocked: false,
+    text: PromptInjectionDefense.wrapUntrustedContent(check.sanitizedText, tag)
+  };
+}
+
+const aiClientsByKey = new Map<string, GoogleGenAI>();
+let cachedRawEnvKeys: string | null = null;
+let activeKeyIndex = 0;
+
+/**
+ * Splits GEMINI_API_KEY cleanly when multiple keys are supplied in a single secret
+ * (supports comma, semicolon, newline/whitespace, or optional wrapping parens/quotes).
+ * Never logs or exposes any key value.
+ */
+export function parseGeminiApiKeys(raw: string | undefined): string[] {
+  if (!raw || typeof raw !== 'string') return [];
+  const cleanedOuter = raw.trim().replace(/^\(+|\)+$/g, '');
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const part of cleanedOuter.split(/[,\s;]+/)) {
+    const key = part.trim().replace(/^['"()]+|['"()]+$/g, '');
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      result.push(key);
+    }
+  }
+  return result;
+}
+
+function getConfiguredApiKeys(): string[] {
+  const raw = process.env['GEMINI_API_KEY'] || '';
+  if (raw !== cachedRawEnvKeys) {
+    aiClientsByKey.clear();
+    cachedRawEnvKeys = raw;
+    activeKeyIndex = 0;
+  }
+  return parseGeminiApiKeys(raw);
+}
+
+function getAIForKey(apiKey: string): GoogleGenAI {
+  let client = aiClientsByKey.get(apiKey);
+  if (!client) {
+    client = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: { 'User-Agent': 'aistudio-build' }
+      }
+    });
+    aiClientsByKey.set(apiKey, client);
+  }
+  return client;
+}
+
+interface StructuredTextParams {
+  prompt: string;
+  schema: Record<string, unknown>;
+}
+
+async function generateStructuredJson(params: StructuredTextParams): Promise<string> {
+  const apiKeys = getConfiguredApiKeys();
+  if (apiKeys.length === 0) {
+    throw new UpstreamAiError(
+      401,
+      'API_KEY_INVALID',
+      'کلیلی GEMINI_API_KEY دانەنراوە. تکایە لە بەشی Settings > Secrets کلیلێکی دروستی Gemini دابنێ.'
+    );
+  }
+
+  // مۆدێلە فەرمی و ستانداردەکانی Gemini
+  const modelsToTry = [
+    'gemini-4-hydrogen',
+    'gemini-3.5-flash-lite'
+  ];
+
+  let lastError: unknown = null;
+  const startIdx = activeKeyIndex % apiKeys.length;
+
+  for (let offset = 0; offset < apiKeys.length; offset++) {
+    const keyIdx = (startIdx + offset) % apiKeys.length;
+    const ai = getAIForKey(apiKeys[keyIdx]);
+    let shouldRotateKey = false;
+
+    for (const model of modelsToTry) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const interaction = await ai.interactions.create({
+            model,
+            input: params.prompt,
+            store: false,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: params.schema
+            }
+          });
+          if (interaction?.output_text && interaction.output_text.trim()) {
+            activeKeyIndex = keyIdx;
+            return interaction.output_text.trim();
+          }
+        } catch (err: unknown) {
+          lastError = err;
+          const classified = classifyUpstreamError(err);
+          if (
+            classified &&
+            (classified.statusCode === 401 ||
+              classified.statusCode === 403 ||
+              classified.statusCode === 429)
+          ) {
+            // لە کاتی هەڵەی کلیل، مۆڵەت، یان تەواوبوونی سنوور بچۆ بۆ کلیلی دواتر
+            shouldRotateKey = true;
+            break;
+          }
+
+          const msg = err instanceof Error ? err.message : String(err ?? '');
+          const status =
+            typeof err === 'object' && err !== null && 'status' in err
+              ? Number((err as { status?: unknown }).status)
+              : NaN;
+          const isTransient =
+            status === 503 ||
+            msg.includes('503') ||
+            msg.includes('UNAVAILABLE');
+
+          if (!isTransient) break;
+          await new Promise(resolve => setTimeout(resolve, attempt === 0 ? 800 : 1500));
+        }
+      }
+      if (shouldRotateKey) break;
+    }
+
+    if (!shouldRotateKey && lastError && !classifyUpstreamError(lastError)) {
+      // هەڵەی ناوخۆیی وەکوو داواکاریی نادروست پێویستی بە گۆڕینی هەموو کلیلەکان نییە
+      break;
+    }
+  }
+
+  const classifiedLast = classifyUpstreamError(lastError);
+  if (classifiedLast) {
+    throw classifiedLast;
+  }
+
+  throw new UpstreamAiError(
+    502,
+    'UPSTREAM_AI_ERROR',
+    'سێرڤەری ژیریی دەستکرد لە ئێستادا وەڵام ناداتەوە. تکایە دواتر هەوڵ بدەرەوە.'
+  );
+}
+
+/**
+ * 0. Read-Only Authoritative Quota Endpoint
+ */
+aiRouter.get('/quota', (req: Request, res: Response) => {
+  return res.json(getQuotaStatusForRequest(req));
+});
+
+/**
+ * 1. AI Presentation Generation Endpoint
+ */
+aiRouter.post('/generate-presentation', async (req: Request, res: Response) => {
+  let quotaConsumed = false;
+  try {
+    const rawTopic = req.body?.topic;
+    const topic = sanitizeString(rawTopic, 300);
+    if (!topic) {
+      return res.status(400).json({ error: 'تکایە بابەتێک بنووسە (Topic is required)' });
+    }
+
+    const guardedTopic = inspectAndBoundInput(rawTopic, 300, 'presentation_topic');
+    if (guardedTopic.blocked) {
+      const reqId = (req as unknown as { requestId?: string }).requestId || 'unknown';
+      return res.status(400).json({
+        error: 'دەقی داواکراو نەشیاوە یان بەندەکانی ئاسایشی پشکنینی شکاندووە.',
+        code: 'PROMPT_INJECTION_BLOCKED',
+        requestId: reqId
+      });
+    }
+
+    const quotaCheck = enforceAndConsumeGenerationQuota(req);
+    if (!quotaCheck.allowed) {
+      return res.status(429).json({
+        error: 'سنووری ڕۆژانەی دروستکردنی پێشکەشکردن تەواو بووە.',
+        code: 'DAILY_QUOTA_EXCEEDED',
+        quota: quotaCheck.quota
+      });
+    }
+    quotaConsumed = true;
+
+    const level = sanitizeAcademicLevel(req.body?.academicLevel);
+    const count = sanitizeSlideCount(req.body?.slideCount);
+
+    // وەرگرتنی سەرچاوە ڕاستەقینەکانی بەکارهێنەر ئەگەر لە پانێڵی سەرچاوەکانەوە نێردرابن
+    const providedSources: string[] = Array.isArray(req.body?.sources)
+      ? req.body.sources.map((s: unknown) => sanitizeString(s, 250)).filter(Boolean).slice(0, 15)
+      : [];
+
+    const levelGuidance: Record<ValidAcademicLevel, string> = {
+      qutabxana: 'ئاستی قوتابخانە: زمانی کوردیی سۆرانیی ڕوون، سادە و فێرکاری. خاڵەکان کورت و پڕمانا بن و وتەی پێشکەشکار وەکوو ڕوونکردنەوەی مامۆستایەکی دڵسۆز بێت بۆ قوتابییان.',
+      bachelor: 'ئاستی زانکۆ (بەکالۆریۆس): زمانی ئەکادیمیی ستاندارد، پێناسەی زانستیی چەمکەکان، پۆلێنکاریی سیستماتیک و نموونەی ڕوونکەرەوە.',
+      postgrad: 'ئاستی ماستەر و دکتۆرا: زمانی کوردیی باڵای ئەکادیمی، شیکردنەوەی ڕەخنەگرانە (Critical Analysis)، خستنەڕووی جیاوازیی قوتابخانە فیکری و تیۆرییەکان و وتەی پێشکەشکاری قووڵ هاوشێوەی سیمیناری دکتۆرا.'
+    };
+
+    const sourcesInstruction = providedSources.length > 0
+      ? `تەنها پشت بەم سەرچاوە ڕاستەقینانە ببەستە کە لە خوارەوە دراون:\n${providedSources.map((s, i) => `${i + 1}. ${s}`).join('\n')}`
+      : 'تەنها سەرچاوە و کتێبە کلاسیکی و ئەکادیمییە سەلمێنراو و ناسراوەکانی ئەم بوارە بنووسە. بە هیچ شێوەیەک ناوی کتێب، توێژەر، یان کۆدی DOI لە خۆتەوە هەڵمەبەستە (Zero Hallucination). ئەگەر سەرچاوەیەکی مسۆگەرت لەیاد نییە، خانەی sources بە بەتاڵی جێ بهێڵە.';
+
+    const prompt = `تۆ پسپۆڕ و توێژەرێکی باڵای ئەکادیمی و ئەندازیاری پرێزنتەیشنی زانستیت.
+ئەرکت دروستکردنی پرێزنتەیشنێکی زانستیی ئاستبەرزە بە زمانی کوردیی سۆرانیی ستاندارد دەربارەی ئەم تەوەرە:
+${guardedTopic.text}
+
+ژمارەی سلایدە داواکراوەکان: ${count} سلاید (دەبێت ڕێک ${count} سلاید بێت).
+ئاستی ئەکادیمی و شێوازی نووسین:
+${levelGuidance[level]}
+
+ڕێنماییە زانستی و میتۆدۆلۆژییەکان:
+١. قەدەغەکردنی دەقی قاڵبی: بە هیچ شێوەیەک دەقی بێمانا و گشتگیر مەنووسە. هەر خاڵێک (points) دەبێت تێزێکی زانستیی تەواو بێت لەگەڵ دانانی زاراوە زانستییەکان لە نێوان کەوانەدا.
+٢. بنەمای ڕاستگۆیی ئامار و نەخشە (Data Integrity Guard):
+   - تۆ خۆت بڕیار بدە ئایا ئەم تەوەرە تیۆری/ئەدەبی/شەرعی/مێژووییە (Qualitative) یان ئەزموونی/ئامارییە (Quantitative).
+   - ئەگەر بابەتەکە تیۆری، فیکری، شەرعی یان ئەدەبی بوو: بە تەواوی قەدەغەیە ڕێژەی سەدی و ئاماری هەڵبەستراو بنووسیت و خانەی dataStats بە بەتاڵی جێ بهێڵە، و لە بری ئەوە visualLayout بکە بە 'comparison-table'، 'bento-grid' یان 'process-timeline'.
+   - تەنها ئەگەر بابەتەکە ئاماری بوو و ژمارەی زانستیی ڕاستەقینە هەبوو، خانەی dataStats بەکار بهێنە.
+٣. بنەمای سەرچاوەکان:
+${sourcesInstruction}
+٤. وتەی پێشکەشکار (speakerNotes): دەبێت ڕێک لەگەڵ ئاستی (${level}) بگونجێت و شیکردنەوەی خاڵەکانی سەر سلایدەکە بێت.
+٥. سلایدی کۆتایی (سلایدی ژمارە ${count}): دەبێت تایبەت بێت بە «پرسیار و وەڵام (Q&A) و دەربڕینی سوپاسگوزاری»؛ ناونیشانەکەی سوپاسگوزاری و بانگهێشتی گفتوگۆ بێت، خاڵەکان پوختەی سوپاس و ئامادەیی بۆ وەڵامدانەوەی پرسیارەکانی بینەران/لیژنە لەخۆبگرن، و visualLayout بکرێت بە 'bento-grid'.`;
+
+    const outputText = await generateStructuredJson({
+      prompt,
+      schema: {
+        type: 'object',
+        properties: {
+          title: { type: 'string', description: 'ناونیشانی سەرەکیی پرێزنتەیشنەکە بە کوردیی ئەکادیمی' },
+          slides: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                slideNumber: { type: 'integer' },
+                title: { type: 'string' },
+                subtitle: { type: 'string' },
+                points: {
+                  type: 'array',
+                  items: { type: 'string' }
+                },
+                speakerNotes: { type: 'string' },
+                visualSuggestion: { type: 'string' },
+                visualLayout: {
+                  type: 'string',
+                  description: 'شێوازی نەخشەی سلاید: bento-grid, comparison-table, process-timeline, hero-split-image, stat-kpi-dashboard'
+                },
+                comparisonTable: {
+                  type: 'object',
+                  properties: {
+                    headers: { type: 'array', items: { type: 'string' } },
+                    rows: {
+                      type: 'array',
+                      items: { type: 'array', items: { type: 'string' } }
+                    }
+                  }
+                },
+                sources: {
+                  type: 'array',
+                  items: { type: 'string' }
+                },
+                dataStats: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      label: { type: 'string' },
+                      value: { type: 'string' },
+                      change: { type: 'string' }
+                    },
+                    required: ['label', 'value']
+                  }
+                }
+              },
+              required: ['slideNumber', 'title', 'points', 'speakerNotes', 'visualSuggestion', 'visualLayout']
+            }
+          }
+        },
+        required: ['title', 'slides']
+      }
+    });
+
+    const data = JSON.parse(outputText);
+    return res.json({
+      title: data.title || topic,
+      topic,
+      academicLevel: level,
+      slides: data.slides || [],
+      quota: quotaCheck.quota
+    });
+  } catch (error: unknown) {
+    if (quotaConsumed) {
+      refundGenerationQuota(req);
+    }
+    return sendAiErrorResponse(res, error, 'generating presentation');
+  }
+});
+
+/**
+ * 2. Slide Refinement Endpoint
+ */
+aiRouter.post('/refine-slide', async (req: Request, res: Response) => {
+  try {
+    const rawSlide = req.body?.slide;
+    const rawInstruction = req.body?.instruction;
+
+    if (!rawSlide || !rawInstruction) {
+      return res.status(400).json({ error: 'تکایە سلاید و ڕێنمایی چاککردنەکە دیاری بکە.' });
+    }
+
+    const guardedInstruction = inspectAndBoundInput(rawInstruction, 500, 'refinement_instruction');
+    if (guardedInstruction.blocked) {
+      return res.status(400).json({
+        error: 'ڕێنماییەکە بەندەکانی ئاسایشی پشکنینی شکاندووە.',
+        code: 'PROMPT_INJECTION_BLOCKED'
+      });
+    }
+
+    // پاکژکردنەوەی خانەکانی سلاید پێش ناردنی بۆ ناو پرۆمپت
+    const safeSlidePayload = {
+      slideNumber: Number(rawSlide.slideNumber) || 1,
+      title: sanitizeString(rawSlide.title, 200),
+      subtitle: sanitizeString(rawSlide.subtitle, 200),
+      points: Array.isArray(rawSlide.points) ? rawSlide.points.map((p: unknown) => sanitizeString(p, 400)).slice(0, 8) : [],
+      speakerNotes: sanitizeString(rawSlide.speakerNotes, 1000),
+      visualSuggestion: sanitizeString(rawSlide.visualSuggestion, 300),
+      sources: Array.isArray(rawSlide.sources) ? rawSlide.sources.map((s: unknown) => sanitizeString(s, 250)).slice(0, 5) : []
+    };
+
+    const level = sanitizeAcademicLevel(req.body?.academicLevel);
+
+    const prompt = `تۆ پسپۆڕێکی ئەکادیمیی پێشکەشکردنیت. تکایە ئەم سلایدەی خوارەوە بەپێی ڕێنمایی بەکارهێنەر دەستکاری بکە بە زمانی کوردیی سۆرانیی ستاندارد:
+
+سلایدی ئێستا:
+${JSON.stringify(safeSlidePayload, null, 2)}
+
+ڕێنمایی بۆ دەستکاریکردن:
+${guardedInstruction.text}
+
+ئاستی ئەکادیمی: "${level}"
+تێبینی: هیچ سەرچاوەیەکی وەهمی لە خۆتەوە زیاد مەکە.`;
+
+    const outputText = await generateStructuredJson({
+      prompt,
+      schema: {
+        type: 'object',
+        properties: {
+          slideNumber: { type: 'integer' },
+          title: { type: 'string' },
+          subtitle: { type: 'string' },
+          points: { type: 'array', items: { type: 'string' } },
+          speakerNotes: { type: 'string' },
+          visualSuggestion: { type: 'string' },
+          sources: { type: 'array', items: { type: 'string' } }
+        },
+        required: ['slideNumber', 'title', 'points', 'speakerNotes', 'visualSuggestion']
+      }
+    });
+
+    const data = JSON.parse(outputText);
+    return res.json(data);
+  } catch (error: unknown) {
+    return sendAiErrorResponse(res, error, 'refining slide with AI');
+  }
+});
+
+/**
+ * 3. Summary Generation Endpoint
+ */
+aiRouter.post('/generate-summary', async (req: Request, res: Response) => {
+  try {
+    const rawTopic = req.body?.topic;
+    if (!sanitizeString(rawTopic, 300)) {
+      return res.status(400).json({ error: 'تکایە سەرەتا بابەتێک یان ناونیشانێک دیاری بکە.' });
+    }
+
+    const guardedTopic = inspectAndBoundInput(rawTopic, 300, 'summary_topic');
+    if (guardedTopic.blocked) {
+      return res.status(400).json({
+        error: 'دەقی داواکراو نەشیاوە.',
+        code: 'PROMPT_INJECTION_BLOCKED'
+      });
+    }
+
+    const level = sanitizeAcademicLevel(req.body?.academicLevel);
+
+    const prompt = `تۆ پسپۆڕێکی نووسینی ئەکادیمیت. کورتەیەکی زانستی (Executive Summary / Abstract) بە زمانی کوردیی سۆرانیی ستاندارد دەربارەی ئەم بابەتە بنووسە:
+بابەت: ${guardedTopic.text}
+ئاستی ئەکادیمی: "${level}"`;
+
+    const outputText = await generateStructuredJson({
+      prompt,
+      schema: {
+        type: 'object',
+        properties: {
+          summary: { type: 'string', description: 'دەقی کورتە زانستییەکە بە کوردییەکی پاراو' }
+        },
+        required: ['summary']
+      }
+    });
+
+    const data = JSON.parse(outputText);
+    return res.json({ summary: data.summary || '' });
+  } catch (error: unknown) {
+    return sendAiErrorResponse(res, error, 'generating summary');
+  }
+});
+
+function sanitizeSvgDiagram(rawSvg: string): string {
+  if (!rawSvg || typeof rawSvg !== 'string') return '';
+  let cleaned = rawSvg.trim();
+  const svgStart = cleaned.indexOf('<svg');
+  const svgEnd = cleaned.lastIndexOf('</svg>');
+  if (svgStart === -1 || svgEnd === -1 || svgEnd <= svgStart) {
+    return '';
+  }
+  cleaned = cleaned.slice(svgStart, svgEnd + 6);
+  // Strip potentially unsafe elements or event handlers
+  cleaned = cleaned
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+    .replace(/\son[a-z]+\s*=\s*(['"])[\s\S]*?\1/gi, '')
+    .replace(/\son[a-z]+\s*=\s*[^\s>]+/gi, '')
+    .replace(/javascript:/gi, '');
+
+  if (!/xmlns\s*=/.test(cleaned)) {
+    cleaned = cleaned.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  return cleaned;
+}
+
+/**
+ * 4. Contextual Academic Visual / Diagram Generation Endpoint
+ */
+aiRouter.post('/generate-image', async (req: Request, res: Response) => {
+  try {
+    const rawTitle = req.body?.title || req.body?.prompt;
+    if (!sanitizeString(rawTitle, 300)) {
+      return res.status(400).json({ error: 'تکایە ناونیشان یان وەسفی سلایدەکە دیاری بکە.' });
+    }
+
+    const guardedTitle = inspectAndBoundInput(rawTitle, 300, 'visual_title');
+    if (guardedTitle.blocked) {
+      return res.status(400).json({
+        error: 'دەقی داواکراو نەشیاوە یان بەندەکانی ئاسایشی پشکنینی شکاندووە.',
+        code: 'PROMPT_INJECTION_BLOCKED'
+      });
+    }
+
+    const rawPoints = Array.isArray(req.body?.points)
+      ? req.body.points.map((p: unknown) => sanitizeString(p, 200)).filter(Boolean).slice(0, 6)
+      : [];
+    const pointsText = rawPoints.join(' | ');
+    const guardedContext = inspectAndBoundInput(
+      `${sanitizeString(req.body?.visualSuggestion, 250)} ${pointsText}`.trim(),
+      700,
+      'visual_context'
+    );
+    if (guardedContext.blocked) {
+      return res.status(400).json({
+        error: 'دەقی داواکراو نەشیاوە.',
+        code: 'PROMPT_INJECTION_BLOCKED'
+      });
+    }
+
+    const level = sanitizeAcademicLevel(req.body?.academicLevel);
+
+    const prompt = `تۆ دیزاینەری هێڵکاریی زانستی و ئەکادیمیت.
+بۆ سلایدێکی ئەکادیمی بە ناونیشانی:
+${guardedTitle.text}
+و ناوەڕۆک و پێشنیار:
+${guardedContext.text || '(هیچ ڕوونکردنەوەیەکی تر نەدراوە)'}
+ئاستی ئەکادیمی: "${level}"
+
+ئەرک: هێڵکارییەکی SVGی پاک، شیک و پڕۆفیشناڵی بێ داتای هەڵبەستراو دروست بکە بە قەبارەی viewBox="0 0 800 450" کە چەمک و پەیوەندییە زانستییەکانی ئەم سلایدە نیشان بدات (وەک فلۆچارت، نەخشەی چەمکسازی، یان پەیوەندیی نێوان توخمەکان).
+یاساکان:
+- تەنها تاگە سەرەکییەکانی SVG بەکاربهێنە (<rect>, <circle>, <line>, <path>, <text>, <g>, <defs>, <linearGradient>).
+- باگراوند تاریک یان شیریی گونجاو بێت (#0f172a تا #1e1b4b) لەگەڵ ڕەنگی ئیندیکۆ، سیان و ئاڵتوونی.
+- هیچ ژمارە یان ڕێژەیەکی ئاماری لە خۆتەوە مەنووسە ئەگەر لە ناوەڕۆکەکەدا نەبێت.
+- دەقەکانی ناو SVG کورت، ڕوون و بە زمانی کوردی یان ئینگلیزیی زانستی بن.`;
+
+    const outputText = await generateStructuredJson({
+      prompt,
+      schema: {
+        type: 'object',
+        properties: {
+          svgDiagram: {
+            type: 'string',
+            description: 'Complete valid <svg viewBox="0 0 800 450" ...>...</svg> markup'
+          },
+          alt: {
+            type: 'string',
+            description: 'Kurdish accessibility alt text describing the generated diagram'
+          }
+        },
+        required: ['svgDiagram', 'alt']
+      }
+    });
+
+    const data = JSON.parse(outputText) as { svgDiagram?: string; alt?: string };
+    const cleanSvg = sanitizeSvgDiagram(data.svgDiagram || '');
+    if (!cleanSvg) {
+      throw new Error('شێوازی هێڵکارییە دروستکراوەکە دروست نەبوو.');
+    }
+
+    const imageUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cleanSvg)}`;
+    return res.json({
+      svgDiagram: cleanSvg,
+      imageUrl,
+      alt: sanitizeString(data.alt, 200) || sanitizeString(rawTitle, 200)
+    });
+  } catch (error: unknown) {
+    return sendAiErrorResponse(res, error, 'generating slide visual');
+  }
+});
+
+const VALID_QA_CATEGORIES = ['قورس', 'شیکاری', 'میتۆدۆلۆژی', 'ڕەخنەگرانە'] as const;
+type ValidQaCategory = typeof VALID_QA_CATEGORIES[number];
+
+function normalizeQaCategory(raw: unknown): ValidQaCategory {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (VALID_QA_CATEGORIES.includes(s as ValidQaCategory)) {
+    return s as ValidQaCategory;
+  }
+  return 'شیکاری';
+}
+
+/**
+ * 5. Tough Audience Q&A Preparation Endpoint
+ */
+aiRouter.post('/generate-audience-qa', async (req: Request, res: Response) => {
+  try {
+    const rawTopic = req.body?.topic || req.body?.title;
+    const cleanTopicCheck = sanitizeString(rawTopic, 300);
+    if (!cleanTopicCheck) {
+      return res.status(400).json({ error: 'تکایە ناونیشان یان بابەتی پێشکەشکردنەکە دیاری بکە.' });
+    }
+
+    const guardedTopic = inspectAndBoundInput(rawTopic, 300, 'qa_topic');
+    if (guardedTopic.blocked) {
+      return res.status(400).json({
+        error: 'دەقی داواکراو نەشیاوە یان بەندەکانی ئاسایشی پشکنینی شکاندووە.',
+        code: 'PROMPT_INJECTION_BLOCKED'
+      });
+    }
+
+    const guardedTitle = inspectAndBoundInput(req.body?.title || cleanTopicCheck, 300, 'qa_title');
+    if (guardedTitle.blocked) {
+      return res.status(400).json({
+        error: 'ناونیشانی نێردراو بەندەکانی ئاسایشی پشکنینی شکاندووە.',
+        code: 'PROMPT_INJECTION_BLOCKED'
+      });
+    }
+
+    const guardedFocus = inspectAndBoundInput(req.body?.focusArea, 300, 'qa_focus_area');
+    if (guardedFocus.blocked) {
+      return res.status(400).json({
+        error: 'بواری تەرکیزی داواکراو نەشیاوە.',
+        code: 'PROMPT_INJECTION_BLOCKED'
+      });
+    }
+
+    const rawSlides = Array.isArray(req.body?.slidesSummary) ? req.body.slidesSummary.slice(0, 15) : [];
+    const formattedSlides: string[] = [];
+    for (let i = 0; i < rawSlides.length; i++) {
+      const s = rawSlides[i] as { slideNumber?: unknown; title?: unknown; points?: unknown };
+      const slideNum = Number(s?.slideNumber) || i + 1;
+      const slideTitleCheck = inspectAndBoundInput(s?.title, 180, `slide_${slideNum}_title`);
+      if (slideTitleCheck.blocked) {
+        return res.status(400).json({
+          error: 'ناوەڕۆکی سلایدەکان بەندەکانی ئاسایشی پشکنینی شکاندووە.',
+          code: 'PROMPT_INJECTION_BLOCKED'
+        });
+      }
+      const pointsList = Array.isArray(s?.points)
+        ? s.points.map((p: unknown) => sanitizeString(p, 200)).filter(Boolean).slice(0, 4)
+        : [];
+      const guardedPoints = inspectAndBoundInput(pointsList.join(' | '), 600, `slide_${slideNum}_points`);
+      if (guardedPoints.blocked) {
+        return res.status(400).json({
+          error: 'خاڵەکانی سلاید بەندەکانی ئاسایشی پشکنینی شکاندووە.',
+          code: 'PROMPT_INJECTION_BLOCKED'
+        });
+      }
+      formattedSlides.push(`سلایدی ${slideNum}: ${slideTitleCheck.text} — ${guardedPoints.text}`);
+    }
+
+    const rawSources = Array.isArray(req.body?.sources)
+      ? req.body.sources.map((src: unknown) => sanitizeString(src, 220)).filter(Boolean).slice(0, 12)
+      : [];
+    const guardedSources = inspectAndBoundInput(rawSources.join(' | '), 1200, 'qa_sources');
+    if (guardedSources.blocked) {
+      return res.status(400).json({
+        error: 'سەرچاوە نێردراوەکان نەشیاون.',
+        code: 'PROMPT_INJECTION_BLOCKED'
+      });
+    }
+
+    const level = sanitizeAcademicLevel(req.body?.academicLevel);
+
+    const levelAudienceGuidance: Record<ValidAcademicLevel, string> = {
+      qutabxana: 'ئاستی قوتابخانە: پرسیارەکانی مامۆستا و قوتابییە زیرەکەکان بێت؛ زمانی کوردیی سۆرانیی ڕوون و پەروەردەیی، جەخت لە تێگەیشتنی بنەڕەتی، نموونەی کرداری و ڕاستکردنەوەی هەڵەباوەکان.',
+      bachelor: 'ئاستی زانکۆ (بەکالۆریۆس): پرسیاری لیژنەی سیمینار و خوێندکارانی بەش؛ جەخت لە پێناسەی ورد، بەراوردی چەمکەکان، لایەنی کرداری و بەڵگەی زانستی.',
+      postgrad: 'ئاستی ماستەر و دکتۆرا: پرسیاری قورس و ڕەخنەگرانەی لیژنەی تاوتوێکردن (Defense Committee)؛ جەخت لە میتۆدۆلۆژیا، کەلێنی توێژینەوە، سنووردارییەکان (Limitations)، دژەبەڵگە تیۆرییەکان و قوتابخانە فیکرییە جیاوازەکان.'
+    };
+
+    const prompt = `تۆ سەرۆکی لیژنەی زانستی و ڕاهێنەری پێشکەشکاری ئەکادیمیت.
+ئەرکت: پێشبینیکردنی پێنج (٥) لە گرنگترین و قورسترین پرسیارە چاوەڕوانکراوەکانی ئامادەبووان/لیژنە لەسەر ئەم سیمینارە، لەگەڵ داڕشتنی نموونەی وەڵامێکی زانستیی پتەو و ئامادە بۆ هەر پرسیارێک بە زمانی کوردیی سۆرانیی ستاندارد.
+
+ناونیشانی سیمینار: ${guardedTitle.text}
+بابەتی سەرەکی: ${guardedTopic.text}
+ئاستی ئەکادیمی:
+${levelAudienceGuidance[level]}
+${guardedFocus.text ? `تەرکیزی تایبەتی پێشکەشکار: ${guardedFocus.text}` : ''}
+
+کورتەی سلایدەکان:
+${formattedSlides.length > 0 ? formattedSlides.join('\n') : '(سلایدەکان بە شێوەی گشتی لەسەر بابەتەکەن)'}
+
+${guardedSources.text ? `سەرچاوە بەکارهاتووەکان:\n${guardedSources.text}` : ''}
+
+یاسا توندەکانی ڕاستگۆیی (Zero Hallucination Guard):
+١. بە هیچ شێوەیەک کۆدی DOI، ناوی کتێب/توێژەری ساختە، یان ئامار و ڕێژەی هەڵبەستراو لە ناو وەڵامەکاندا مەنووسە.
+٢. تەنها شیکردنەوەی زانستی، لۆژیکی و میتۆدۆلۆژیی ڕاستەقینە بنووسە کە پێشکەشکار بتوانێت بە متمانەوە بەرگریی پێ بکات.
+٣. category دەبێت تەنها یەکێک بێت لە: "قورس"، "شیکاری"، "میتۆدۆلۆژی"، یان "ڕەخنەگرانە".`;
+
+    const outputText = await generateStructuredJson({
+      prompt,
+      schema: {
+        type: 'object',
+        properties: {
+          preparationAdvice: {
+            type: 'string',
+            description: 'ڕێنماییەکی کورت و کرداری بۆ پێشکەشکار پێش دەستپێکردنی پرسیار و وەڵام'
+          },
+          questions: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                question: { type: 'string' },
+                category: {
+                  type: 'string',
+                  description: 'تەنها یەکێک لە: قورس, شیکاری, میتۆدۆلۆژی, ڕەخنەگرانە'
+                },
+                intent: {
+                  type: 'string',
+                  description: 'مەبەست و گۆشەنیگای پرسیارکار بە ١ ڕستە'
+                },
+                scientificAnswer: {
+                  type: 'string',
+                  description: 'وەڵامی زانستیی تەواو، هاوسەنگ و بەرگریکارانە'
+                },
+                evidenceTip: {
+                  type: 'string',
+                  description: 'چۆن لە کاتی وەڵامدانەوەدا بەڵگە بهێنێتەوە بێ هەڵبەستنی ئامار'
+                },
+                relatedSlideNumber: { type: 'integer' }
+              },
+              required: ['question', 'category', 'intent', 'scientificAnswer', 'evidenceTip']
+            }
+          }
+        },
+        required: ['preparationAdvice', 'questions']
+      }
+    });
+
+    const parsed = JSON.parse(outputText) as {
+      preparationAdvice?: unknown;
+      questions?: Record<string, unknown>[];
+    };
+
+    const rawQuestions = Array.isArray(parsed.questions) ? parsed.questions : [];
+    const normalizedQuestions = rawQuestions
+      .map((item, idx) => ({
+        id: `qa_${Date.now()}_${idx + 1}`,
+        question: sanitizeString(item?.['question'], 500),
+        category: normalizeQaCategory(item?.['category']),
+        intent: sanitizeString(item?.['intent'], 350),
+        scientificAnswer: sanitizeString(item?.['scientificAnswer'], 2000),
+        evidenceTip: sanitizeString(item?.['evidenceTip'], 500),
+        relatedSlideNumber:
+          typeof item?.['relatedSlideNumber'] === 'number' && Number.isFinite(item['relatedSlideNumber']) && item['relatedSlideNumber'] > 0
+            ? Math.trunc(item['relatedSlideNumber'])
+            : undefined
+      }))
+      .filter(q => q.question && q.scientificAnswer)
+      .slice(0, 10);
+
+    if (normalizedQuestions.length === 0) {
+      throw new Error('نەتوانرا لیستی پرسیار و وەڵامەکان بە دروستی دروست بکرێت.');
+    }
+
+    return res.json({
+      preparationAdvice: sanitizeString(parsed.preparationAdvice, 700),
+      questions: normalizedQuestions
+    });
+  } catch (error: unknown) {
+    return sendAiErrorResponse(res, error, 'generating audience Q&A');
+  }
+});
