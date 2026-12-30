@@ -331,6 +331,14 @@
                     [alt]="slide.visualData?.image?.alt || slide.title" 
                     referrerpolicy="no-referrer" 
                     class="w-full h-48 sm:h-56 md:h-64 object-cover rounded-2xl shadow-xl border border-[var(--slide-border)] bg-slate-950/60" />
+                  @if (slide.visualData?.image?.attribution && slide.visualData?.image?.license) {
+                    <p class="mt-1 text-[10px] leading-relaxed text-[var(--slide-text-muted)]">
+                      وێنە: {{ slide.visualData?.image?.attribution }} · {{ slide.visualData?.image?.license }}
+                      @if (slide.visualData?.image?.sourceUrl) {
+                        <a [href]="slide.visualData?.image?.sourceUrl" target="_blank" rel="noopener noreferrer" class="underline">سەرچاوە و مۆڵەت</a>
+                      }
+                    </p>
+                  }
                 } @else {
                   <div class="w-full h-48 sm:h-56 rounded-2xl bg-[var(--slide-placeholder-bg)] border border-dashed border-[var(--slide-accent-border)] flex flex-col items-center justify-center text-[var(--slide-text-secondary)] p-4 text-center gap-2.5">
                     <mat-icon class="text-3xl text-[var(--slide-accent)]">schema</mat-icon>
