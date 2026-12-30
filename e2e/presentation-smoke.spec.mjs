@@ -144,7 +144,7 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     await expect(advancedOptions).toBeVisible();
     await advancedOptions.click();
     console.log('[Presenter DOCX E2E] mobile design advanced options expanded');
-    const timingButton = mobileDesignDrawer.getByRole('button', { name: /خشتەی کات/ });
+    const timingButton = mobileDesignDrawer.getByRole('button', { name: 'خشتەی کات', exact: true });
     await expect(timingButton).toBeVisible();
     await timingButton.click();
     console.log('[Presenter DOCX E2E] mobile timing modal opened');
