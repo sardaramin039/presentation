@@ -50,9 +50,19 @@ export class DataVisualizationService {
 
     const title = slide.dataVizDescription || `${slide.title} - شیکاری دراوە`;
     const chartType = slide.dataVizType;
+    const supportedClaimIds = new Set([
+      ...(slide.contentPlan.primaryClaim?.status === 'supported'
+        ? [slide.contentPlan.primaryClaim.id]
+        : []),
+      ...slide.contentPlan.supportingClaims
+        .filter(claim => claim.status === 'supported')
+        .map(claim => claim.id)
+    ]);
     const realEvidence = slide.contentPlan.evidence.find(e =>
       e.evidenceType === 'statistical' &&
       e.verificationStatus === 'verified' &&
+      typeof e.claimId === 'string' &&
+      supportedClaimIds.has(e.claimId) &&
       typeof e.extractedSnippet === 'string' &&
       e.extractedSnippet.trim().length > 0
     );
@@ -83,8 +93,19 @@ export class DataVisualizationService {
     }
 
     const visualType = this.mapDataVizToVisualType(slide.dataVizType);
+    const supportedClaimIds = new Set([
+      ...(slide.contentPlan.primaryClaim?.status === 'supported'
+        ? [slide.contentPlan.primaryClaim.id]
+        : []),
+      ...slide.contentPlan.supportingClaims
+        .filter(claim => claim.status === 'supported')
+        .map(claim => claim.id)
+    ]);
     const evidence = slide.contentPlan.evidence.find(item =>
       typeof item.extractedSnippet === 'string' && item.extractedSnippet.trim().length > 0
+    );
+    const evidenceClaimSupported = Boolean(
+      evidence?.claimId && supportedClaimIds.has(evidence.claimId)
     );
     const evidenceMap = evidence
       ? slide.evidenceMaps.find(item => item.evidenceId === evidence.id)
@@ -94,10 +115,11 @@ export class DataVisualizationService {
       : undefined;
 
     const hasVerifiedTrace = Boolean(
+      evidenceClaimSupported &&
       evidence?.verificationStatus === 'verified' &&
       evidenceMap?.verificationStatus === 'verified' &&
       evidenceMap.evidenceId === evidence.id &&
-      evidenceMap.claimId &&
+      evidenceMap.claimId === evidence.claimId &&
       evidenceMap.sourceId &&
       evidenceMap.sourceId !== 'source_root'
     );
@@ -132,10 +154,20 @@ export class DataVisualizationService {
    * slide, rather than blindly attaching the first unrelated evidence map.
    */
   createEvidenceLink(visualId: string, slide: SlidePlan): VisualEvidenceLink | undefined {
-    const evidence = slide.contentPlan.evidence.find(item => item.id);
+    const supportedClaimIds = new Set([
+      ...(slide.contentPlan.primaryClaim?.status === 'supported'
+        ? [slide.contentPlan.primaryClaim.id]
+        : []),
+      ...slide.contentPlan.supportingClaims
+        .filter(claim => claim.status === 'supported')
+        .map(claim => claim.id)
+    ]);
+    const evidence = slide.contentPlan.evidence.find(item =>
+      item.id && item.claimId && supportedClaimIds.has(item.claimId)
+    );
     const evidenceMap = evidence
       ? slide.evidenceMaps.find(item => item.evidenceId === evidence.id)
-      : slide.evidenceMaps[0];
+      : undefined;
     if (!evidenceMap) {
       return undefined;
     }
