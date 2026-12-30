@@ -68,6 +68,33 @@ describe('slide refinement validation', () => {
     });
   });
 
+  it('preserves full presenter narration and long canonical references during refinement', () => {
+    const longNotes = 'وتەی پێشکەشکار بە شێوەیەکی تەواو و ئەکادیمی. '.repeat(90);
+    const longReference = 'Author, A. (2024). A detailed academic source title. Journal of Research, 12(3), 100-120. https://doi.org/10.1234/example. '.repeat(5);
+    const prepared = prepareSlideRefinementInput({
+      ...baseSlide,
+      speakerNotes: longNotes,
+      sources: [longReference]
+    });
+    expect(prepared.ok).toBe(true);
+    if (!prepared.ok) return;
+
+    expect(prepared.value.speakerNotes).toContain(longNotes.trim());
+    expect(prepared.value.canonicalSources).toEqual([longReference.trim()]);
+
+    const refinedNotes = 'ڕوونکردنەوەی ئەکادیمیی فراوان بۆ پێشکەشکار. '.repeat(90);
+    const result = validateSlideRefinementOutput({
+      slideNumber: 3,
+      title: 'ناونیشانی چاککراو',
+      points: ['خاڵی یەکەم', 'خاڵی دووەم'],
+      speakerNotes: refinedNotes,
+      visualSuggestion: 'هێڵکارییەکی ڕوون'
+    }, prepared.value);
+
+    expect(result?.speakerNotes).toBe(refinedNotes.trim().slice(0, 12_000));
+    expect(result?.sources).toEqual([longReference.trim()]);
+  });
+
   it('rejects a model response that changes slide number or omits required content', () => {
     const prepared = prepareSlideRefinementInput(baseSlide);
     expect(prepared.ok).toBe(true);
