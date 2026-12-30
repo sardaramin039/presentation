@@ -173,20 +173,50 @@ export async function verifyFirebaseIdToken(
   };
 }
 
-export function createAuthMiddleware(options?: { requireAuthByDefault?: boolean }) {
-  const requireAuth = options?.requireAuthByDefault ?? false;
+export interface AuthMiddlewareOptions {
+  /** Require a verified Firebase ID token for API requests. Defaults to true. */
+  requireAuthByDefault?: boolean;
+  /** Keep the read-only quota snapshot public for anonymous trial-state display. Defaults to true. */
+  allowAnonymousQuotaRead?: boolean;
+}
+
+function isAnonymousQuotaRead(req: Request): boolean {
+  if (req.method.toUpperCase() !== 'GET') return false;
+
+  const pathname = (req.originalUrl || req.url || `${req.baseUrl || ''}${req.path || ''}`)
+    .split('?')[0]
+    .replace(/\/+$/, '')
+    .toLowerCase();
+  return pathname === '/api/ai/quota' || pathname === '/api/quota';
+}
+
+export function createAuthMiddleware(options?: AuthMiddlewareOptions) {
+  // Secure-by-default: API access must never become anonymous through an omitted option.
+  const requireAuth = options?.requireAuthByDefault ?? true;
+  const allowAnonymousQuotaRead = options?.allowAnonymousQuotaRead ?? true;
 
   return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
-    const fullPath = req.originalUrl || `${req.baseUrl || ''}${req.path || ''}`;
-    if (!fullPath.startsWith('/api/') && !req.path.startsWith('/api/')) {
+    const fullPath = (req.originalUrl || `${req.baseUrl || ''}${req.path || ''}`).split('?')[0];
+    const isApiRequest = fullPath.toLowerCase().startsWith('/api/') || req.path.toLowerCase().startsWith('/api/');
+    if (!isApiRequest) {
       next();
       return;
     }
 
     const authHeader = req.headers.authorization;
-    const reqId = (req as unknown as { requestId?: string }).requestId || 'unknown';
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    // Anonymous access is limited to the read-only quota snapshot. If a caller
+    // supplies a token, still verify it so quota accounting can use the UID.
+    if (allowAnonymousQuotaRead && isAnonymousQuotaRead(req) && !authHeader) {
+      next();
+      return;
+    }
+    const reqId = (req as unknown as { requestId?: string }).requestId || 'unknown';
+    const bearerMatch = typeof authHeader === 'string'
+      ? authHeader.match(/^Bearer\s+(\S+)$/i)
+      : null;
+
+    if (!bearerMatch) {
       if (!requireAuth) {
         next();
         return;
@@ -199,7 +229,7 @@ export function createAuthMiddleware(options?: { requireAuthByDefault?: boolean 
       return;
     }
 
-    const token = authHeader.split(' ')[1];
+    const token = bearerMatch[1];
     const verification = await verifyFirebaseIdToken(token);
 
     if (!verification.valid) {
