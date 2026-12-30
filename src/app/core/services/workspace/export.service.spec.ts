@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ExportService } from './export.service';
+import { Presentation } from '../../models/presentation.model';
 import { EditablePptxObjectModelService } from './editable-pptx-object-model.service';
 import { PdfExportService } from './pdf-export.service';
 import { PptxExportFidelityService } from './pptx-export-fidelity.service';
@@ -67,9 +68,12 @@ describe('ExportService', () => {
   });
 
   it('creates a DOCX presenter script export from the active slide notes', () => {
-    const presentation = {
+    const presentation: Presentation = {
       id: 'speaker-docx',
       title: 'Academic Seminar',
+      topic: 'Academic presenter script export',
+      academicLevel: 'postgrad',
+      createdAt: '2026-12-30T00:00:00.000Z',
       slides: [{
         slideNumber: 1,
         title: 'Research background',
@@ -77,7 +81,7 @@ describe('ExportService', () => {
         speakerNotes: 'A complete presenter script for the first slide.',
         visualSuggestion: ''
       }]
-    } as any;
+    };
 
     const bytes = service.exportSpeakerNotesToDocx(presentation);
 
