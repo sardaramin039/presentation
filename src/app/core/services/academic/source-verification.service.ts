@@ -89,6 +89,7 @@ export class SourceVerificationService {
     let externalPartiallyVerified = false;
     let externalRejected = false;
     const providersWithRecords: string[] = [];
+    const externalConfidenceScores: number[] = [];
 
     for (const provider of this.externalProviders) {
       try {
@@ -100,6 +101,9 @@ export class SourceVerificationService {
         }
 
         providersWithRecords.push(provider.providerName);
+        if (Number.isFinite(result.confidence)) {
+          externalConfidenceScores.push(Math.max(0, Math.min(1, result.confidence)));
+        }
         checks.push(...result.checks);
         warnings.push(...result.warnings);
         errors.push(...result.errors);
@@ -146,9 +150,11 @@ export class SourceVerificationService {
       externalRejected
     });
 
-    const passedChecks = checks.filter(check => check.passed);
-    const confidence = checks.length > 0
-      ? Number((passedChecks.reduce((sum, check) => sum + check.score, 0) / checks.length).toFixed(2))
+    // Confidence represents external registry identity matching only.
+    // Local field presence, plausible years, and DOI/URL syntax are not evidence
+    // that a source exists and must never inflate this score.
+    const confidence = externalConfidenceScores.length > 0
+      ? Number((externalConfidenceScores.reduce((sum, score) => sum + score, 0) / externalConfidenceScores.length).toFixed(2))
       : 0;
 
     return {
