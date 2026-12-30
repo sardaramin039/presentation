@@ -208,10 +208,8 @@ export async function searchWikimediaCommonsImage(query: string): Promise<Licens
       const license = plainText(metadata['LicenseShortName']?.value, 100);
       if (!isPermissiveImageLicense(license)) continue;
 
-      const attribution = plainText(
-        metadata['Artist']?.value || metadata['Credit']?.value || 'Wikimedia Commons contributor',
-        240
-      );
+      const attribution = plainText(metadata['Artist']?.value || metadata['Credit']?.value, 240);
+      if (!attribution) continue;
       const description = plainText(
         metadata['ImageDescription']?.value || page.title || cleanQuery,
         300
@@ -247,7 +245,7 @@ export async function enrichSlidesWithLicensedImages<T extends Record<string, un
       const query = plainText(slide['imageSearchTerms'], 180);
       const layout = plainText(slide['visualLayout'], 80);
       const isClosing = /سوپاس|پرسیار\s*و\s*وەڵام|q\s*&\s*a|گفتوگۆی\s*کۆتایی|references|سەرچاوەکان/.test(title);
-      const isStructured = layout === 'comparison-table' || layout === 'process-timeline' || layout === 'scientific-diagram';
+      const isStructured = layout === 'comparison-table' || layout === 'process-timeline' || layout === 'scientific-diagram' || layout === 'chart-insight' || layout === 'stat-kpi-dashboard';
       return query.length >= 3 && !isClosing && !isStructured;
     })
     .slice(0, 4);
