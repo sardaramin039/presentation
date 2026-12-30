@@ -1,13 +1,33 @@
 import { STORAGE_KEYS } from '../constants/app.constants';
 import { AudienceQaBundle, Slide } from '../models/presentation.model';
 
-export function getCachedAudienceQa(presentationId: string): AudienceQaBundle | null {
+function getAudienceQaStorageKey(presentationId: string, userId?: string | null): string {
+  const ownerScope = userId || 'guest';
+  return STORAGE_KEYS.QA_PREFIX + ownerScope + '_' + presentationId;
+}
+
+export function cacheAudienceQa(bundle: AudienceQaBundle, userId?: string | null): void {
+  if (typeof window === 'undefined' || !bundle?.presentationId) return;
+  try {
+    localStorage.setItem(getAudienceQaStorageKey(bundle.presentationId, userId), JSON.stringify(bundle));
+  } catch {
+    // Keep the generated result in memory for the current interaction if storage is unavailable.
+  }
+}
+
+export function getCachedAudienceQa(
+  presentationId: string,
+  userId?: string | null
+): AudienceQaBundle | null {
   if (typeof window === 'undefined' || !presentationId) return null;
   try {
-    const raw = localStorage.getItem(`${STORAGE_KEYS.QA_PREFIX}${presentationId}`);
+    const key = getAudienceQaStorageKey(presentationId, userId);
+    let raw = localStorage.getItem(key);
+    // Old unscoped cache records belong to guest mode only; never expose them to signed-in users.
+    if (!raw && !userId) raw = localStorage.getItem(STORAGE_KEYS.QA_PREFIX + presentationId);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as AudienceQaBundle;
-    if (!parsed || !Array.isArray(parsed.questions)) return null;
+    if (!parsed || parsed.presentationId !== presentationId || !Array.isArray(parsed.questions)) return null;
     return parsed;
   } catch {
     return null;
@@ -16,8 +36,8 @@ export function getCachedAudienceQa(presentationId: string): AudienceQaBundle | 
 
 export function isAudienceQaPredictionSlide(slide: Slide | undefined | null): boolean {
   if (!slide) return false;
-  const hay = `${slide.title || ''} ${slide.subtitle || ''}`.toLowerCase();
-  return /پرسیاری\s*چاوەڕوانکراو|پرسیارەکانی\s*ئامادەبووان|پێشبینیی?\s*(?:٥|5)\s*پرسیار|نموو?نەی\s*وەڵام/.test(hay);
+  const hay = (slide.title || '') + ' ' + (slide.subtitle || '');
+  return /پرسیاری\s*چاوەڕوانکراو|پرسیارەکانی\s*ئامادەبووان|پێشبینیی?\s*(?:٥|5)\s*پرسیار|نموو?نەی\s*وەڵام/i.test(hay);
 }
 
 /**
@@ -32,16 +52,17 @@ export function createAudienceQaPredictionSlide(
   const points = topFive.map((item, idx) => {
     const qText = (item.question || '').trim();
     const aText = (item.scientificAnswer || '').trim();
-    return `پرسیاری ${idx + 1}: ${qText}\nنموونەی وەڵام: ${aText}`;
+    return 'پرسیاری ' + (idx + 1) + ': ' + qText + '\nنموونەی وەڵام: ' + aText;
   });
 
   const speakerNotes = [
     bundle.preparationAdvice
-      ? `ڕێنمایی ئامادەکاری بۆ گفتوگۆ: ${bundle.preparationAdvice}`
+      ? 'ڕێنمایی ئامادەکاری بۆ گفتوگۆ: ' + bundle.preparationAdvice
       : 'ئەم بەشە پێنج گرنگترین پرسیاری پێشبینیکراوی ئامادەبووان لەخۆدەگرێت لەگەڵ نموونەی وەڵام بۆیان.',
     ...topFive.map((item, idx) => {
-      const tip = item.evidenceTip ? `\n   خاڵی بەرگری: ${item.evidenceTip}` : '';
-      return `${idx + 1}. [${item.category}] ${item.question}\n   وەڵام: ${item.scientificAnswer}${tip}`;
+      const tip = item.evidenceTip ? '\n   خاڵی بەرگری: ' + item.evidenceTip : '';
+      return (idx + 1) + '. [' + item.category + '] ' + item.question +
+        '\n   وەڵام: ' + item.scientificAnswer + tip;
     })
   ].join('\n\n');
 
