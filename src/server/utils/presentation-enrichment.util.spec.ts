@@ -38,7 +38,7 @@ describe('presentation enrichment providers', () => {
             'a': [7],
             'clear': [8],
             'abstract': [9],
-            'for': [10],
+            'supports': [10],
             'source': [11],
             'grounded': [12],
             'discussion': [13],
@@ -151,7 +151,7 @@ describe('presentation enrichment providers', () => {
     fetchMock.mockImplementation(async input => {
       const url = new URL(String(input));
       const query = url.searchParams.get('gsrsearch') || 'unknown';
-      const file = query.replace(/\\s+/g, '-');
+      const file = query.replace(/\s+/g, '-');
       return new Response(JSON.stringify({
         query: {
           pages: [{
