@@ -172,18 +172,18 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
       createdAt: String(presentation.createdAt || new Date().toISOString()).slice(0, 64),
       updatedAt: String(presentation.updatedAt || new Date().toISOString()).slice(0, 64),
       slides: presentation.slides.slice(0, 30),
-      ...(presentation.executiveSummary ? { executiveSummary: String(presentation.executiveSummary).slice(0, 10000) } : {}),
-      ...(presentation.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(presentation.slideTheme)
-        ? { slideTheme: presentation.slideTheme }
-        : {}),
-      ...(presentation.exportTheme && ['professional', 'academic', 'creative'].includes(presentation.exportTheme)
-        ? { exportTheme: presentation.exportTheme }
-        : {}),
-      ...(presentation.transitionStyle && ['fade', 'slide', 'push'].includes(presentation.transitionStyle)
-        ? { transitionStyle: presentation.transitionStyle }
-        : {}),
-      ...(sanitizedAnnotations ? { annotations: sanitizedAnnotations } : {}),
-      ...(sanitizedRefs && sanitizedRefs.length > 0 ? { verifiedReferences: sanitizedRefs } : {})
+      executiveSummary: String(presentation.executiveSummary ?? '').slice(0, 10000),
+      slideTheme: presentation.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(presentation.slideTheme)
+        ? presentation.slideTheme
+        : 'cosmic',
+      exportTheme: presentation.exportTheme && ['professional', 'academic', 'creative'].includes(presentation.exportTheme)
+        ? presentation.exportTheme
+        : 'professional',
+      transitionStyle: presentation.transitionStyle && ['fade', 'slide', 'push'].includes(presentation.transitionStyle)
+        ? presentation.transitionStyle
+        : 'fade',
+      annotations: sanitizedAnnotations || {},
+      verifiedReferences: sanitizedRefs || []
     };
     assertDocumentSize(sanitizedPayload);
     await setDoc(docRef, sanitizedPayload, { merge: true });
