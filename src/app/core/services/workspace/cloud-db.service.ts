@@ -39,7 +39,7 @@ function getErrorCode(error: unknown): string {
   return 'UNKNOWN';
 }
 
-export function handleFirestoreError(error: unknown, operationType: OperationType, _path: string | null): never {
+export function handleFirestoreError(error: unknown, operationType: OperationType): never {
   const errInfo: FirestoreErrorInfo = {
     errorCode: getErrorCode(error),
     operationType
@@ -187,7 +187,7 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
     assertDocumentSize(sanitizedPayload);
     await setDoc(docRef, sanitizedPayload, { merge: true });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error, OperationType.WRITE);
   }
 }
 
@@ -207,7 +207,7 @@ export async function loadPresentationsFromCloud(userId: string): Promise<Fireba
     });
     return presentations;
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(error, OperationType.LIST);
   }
 }
 
@@ -220,7 +220,7 @@ export async function deletePresentationFromCloud(userId: string, presentationId
     const docRef = doc(firestore, 'users', userId, 'presentations', presentationId);
     await deleteDoc(docRef);
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error, OperationType.DELETE);
   }
 }
 
@@ -263,8 +263,9 @@ export async function loadAcademicProjectsFromCloud(userId: string): Promise<Aca
         Array.isArray(data.claims) &&
         Array.isArray(data.citations)
       ) {
-        const { userId: _storedUserId, ...project } = data;
-        projects.push(project as AcademicProject);
+        const projectData: Record<string, unknown> = { ...data };
+        delete projectData['userId'];
+        projects.push(projectData as unknown as AcademicProject);
       }
     });
     return projects;
@@ -304,7 +305,7 @@ export async function loadPreferencesFromCloud(userId: string): Promise<UserPref
     if (snap.exists()) return snap.data() as UserPreferences;
     return null;
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
+    handleFirestoreError(error, OperationType.GET);
   }
 }
 
