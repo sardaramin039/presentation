@@ -109,33 +109,24 @@ function classifyUpstreamError(error: unknown): UpstreamAiError | null {
 function sendAiErrorResponse(res: Response, error: unknown, context: string): Response {
   const classified = classifyUpstreamError(error);
   if (classified) {
-    console.warn(`[AI:${context}] ${classified.code} (${classified.statusCode}): ${classified.message}`);
+    // Only stable, authored error codes/messages are returned to the caller.
+    console.warn(`[AI:${context}] ${classified.code} (${classified.statusCode})`);
     return res.status(classified.statusCode).json({
       error: classified.message,
       code: classified.code
     });
   }
 
-  console.error(`Error ${context}:`, error);
-
-  if (error instanceof Error) {
-    const msg = error.message;
-    if (
-      msg.includes('GEMINI_API_KEY') ||
-      msg.includes('apiKey') ||
-      msg.toLowerCase().includes('bearer') ||
-      msg.includes('{"error"')
-    ) {
-      return res.status(502).json({
-        error: 'کێشەیەک لە ڕێکخستن یان پەیوەندی بە سێرڤەری ژیریی دەستکرددا هەیە.',
-        code: 'UPSTREAM_AI_ERROR'
-      });
-    }
-    return res.status(502).json({ error: msg, code: 'UPSTREAM_AI_ERROR' });
-  }
+  const safeErrorName =
+    error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,79}$/.test(error.name)
+      ? error.name
+      : 'UnknownError';
+  // Do not log raw upstream errors: SDK messages can include request details,
+  // prompt text, identifiers, response snippets, or credential-related data.
+  console.error(`[AI:${context}] unclassified failure (${safeErrorName})`);
 
   return res.status(502).json({
-    error: 'هەڵەیەکی نەزانراو لە ڕاژەکار ڕوویدا.',
+    error: 'کێشەیەک لە دروستکردنی ناوەڕۆکی ژیریی دەستکرددا ڕوویدا. تکایە دواتر دووبارە هەوڵ بدەرەوە.',
     code: 'UPSTREAM_AI_ERROR'
   });
 }
