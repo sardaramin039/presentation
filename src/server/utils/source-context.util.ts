@@ -4,7 +4,14 @@
  * authoritative on the server; this payload deliberately strips it.
  */
 export function normalizeClientSourceAsUnverified(raw: string): string {
-  const input = typeof raw === 'string' ? raw.trim().slice(0, 500) : '';
+  const rawInput = typeof raw === 'string' ? raw.trim() : '';
+  if (rawInput.length > 8_000) {
+    return JSON.stringify({
+      sourceText: rawInput.slice(0, 350),
+      serverVerificationStatus: 'unverified_on_server'
+    });
+  }
+  const input = rawInput;
   let parsed: unknown;
 
   try {
