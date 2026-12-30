@@ -118,8 +118,8 @@ export class DataVisualizationService {
       evidenceClaimSupported &&
       evidence?.verificationStatus === 'verified' &&
       evidenceMap?.verificationStatus === 'verified' &&
-      evidenceMap.evidenceId === evidence.id &&
-      evidenceMap.claimId === evidence.claimId &&
+      evidenceMap.evidenceId === evidence?.id &&
+      evidenceMap.claimId === evidence?.claimId &&
       evidenceMap.sourceId &&
       evidenceMap.sourceId !== 'source_root'
     );
