@@ -243,7 +243,10 @@ export class AuthService {
         headers['Authorization'] = `Bearer ${idToken}`;
       }
 
-      const response = await fetch('/api/ai/quota', { method: 'GET', headers });
+      const quotaUrl = typeof window !== 'undefined'
+        ? new URL('/api/ai/quota', window.location.origin).toString()
+        : '/api/ai/quota';
+      const response = await fetch(quotaUrl, { method: 'GET', headers });
       if (response.ok) {
         const data = (await response.json()) as Partial<TrialStatus>;
         this.applyServerQuota(data);
