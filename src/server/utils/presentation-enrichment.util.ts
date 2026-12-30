@@ -311,7 +311,7 @@ export async function searchOpenAlexPublicationTrend(
       search: query,
       filter: 'publication_year:' + firstYear + '-' + lastYear,
       group_by: 'publication_year',
-      'per-page': '50'
+      per_page: '50'
     });
     const response = await fetch('https://api.openalex.org/works?' + params.toString(), {
       headers: { Accept: 'application/json', 'User-Agent': 'AsoPresentationStudio/1.0' },
