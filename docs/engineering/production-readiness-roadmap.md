@@ -27,15 +27,17 @@ Nine phases are a planning estimate, not a promise that the application will be 
 
 ## Latest verified CI status — 2026-12-30
 
-Validated code head: `046217e6fbb442c10676083c68b016f314f9033b`.
+Validated code head: `739cb3442e4b95a129f137853dd5a8dcb823f06c`.
 
-GitHub Actions run `52758560845` completed successfully:
+GitHub Actions run `52759404109` completed successfully:
 - `npm ci --no-audit --no-fund`: passed.
 - `npm run lint`: passed.
 - Vitest: **75 test files passed; 311 tests passed**.
 - `npm run build -- --configuration production`: passed.
 
 CI actions were upgraded to Node 24-compatible major versions. No Node 20 action-runtime deprecation warning appeared in the verified run.
+
+The production build still reports non-blocking CommonJS optimization warnings for `agent-base`, `node-domexception`, `jszip`, `web-streams-polyfill`, `@grpc/grpc-js`, and `@grpc/proto-loader`.
 
 These checks prove install, lint, automated tests, and Angular production compilation only. They do not prove live Firebase/Gemini integrations or a production deployment.
 
@@ -60,11 +62,11 @@ These checks prove install, lint, automated tests, and Angular production compil
 - Presentation history is now connected to Firestore save/load, with debounced and deduplicated writes, local draft fallback, and merge by update timestamp.
 - Themes, export themes, transition style, annotations, verified-reference metadata, and executive summaries are persisted with presentations.
 - Per-user sync status is surfaced in the UI. Account switching cancels queued writes for the previous user.
-- Firestore deletion tombstones propagate presentation deletions on the next app/history load. A transaction guard prevents a stale autosave from recreating a tombstoned presentation.
+- Firestore deletion tombstones propagate presentation deletions on the next app/history load. Transactional saves refuse tombstoned IDs and reject writes with older client update timestamps, preventing stale autosaves from recreating or overwriting newer cloud data.
 - Local storage remains the offline fallback.
 
 **Known persistence limitations:**
-- Conflict resolution is last-write-wins using client-generated timestamps; it is not real-time collaborative editing, and device clock skew can affect conflict ordering.
+- Conflict resolution uses client-generated timestamps; stale older writes are rejected, but device clock skew can also reject a legitimate edit. It is not real-time collaborative editing.
 - Deletion markers are read during history restore; an already-open second device does not receive an immediate live deletion event.
 - Firestore documents are capped below 1 MiB (application guard: 800,000 bytes). Decks containing large base64 images may fail cloud sync; the local draft remains available.
 - Browser `localStorage` is plaintext at rest. `SecureStorageUtils` is not yet integrated into the actual workspace persistence path; do not claim local project content is encrypted.
