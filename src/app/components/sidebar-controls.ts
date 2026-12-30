@@ -107,7 +107,7 @@ import { HistoryService } from '../core/services/workspace/history.service';
           </div>
         </details>
       }
-    </div>,
+    </div>`,
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SidebarControlsComponent implements OnInit {
