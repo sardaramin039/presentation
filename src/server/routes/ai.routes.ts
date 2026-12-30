@@ -597,26 +597,88 @@ aiRouter.post('/generate-summary', async (req: Request, res: Response) => {
 });
 
 function sanitizeSvgDiagram(rawSvg: string): string {
-  if (!rawSvg || typeof rawSvg !== 'string') return '';
-  let cleaned = rawSvg.trim();
-  const svgStart = cleaned.indexOf('<svg');
-  const svgEnd = cleaned.lastIndexOf('</svg>');
-  if (svgStart === -1 || svgEnd === -1 || svgEnd <= svgStart) {
-    return '';
-  }
-  cleaned = cleaned.slice(svgStart, svgEnd + 6);
-  // Strip potentially unsafe elements or event handlers
-  cleaned = cleaned
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(['"])[\s\S]*?\1/gi, '')
-    .replace(/\son[a-z]+\s*=\s*[^\s>]+/gi, '')
-    .replace(/javascript:/gi, '');
+  if (!rawSvg || typeof rawSvg !== 'string' || rawSvg.length > 120_000) return '';
+  const input = rawSvg.trim();
+  const svgStart = input.indexOf('<svg');
+  const svgEnd = input.lastIndexOf('</svg>');
+  if (svgStart === -1 || svgEnd <= svgStart) return '';
 
-  if (!/xmlns\s*=/.test(cleaned)) {
-    cleaned = cleaned.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+  const fragment = input.slice(svgStart, svgEnd + 6);
+  if (/<!DOCTYPE|<!ENTITY|<\?|<!--|javascript:|vbscript:|data:/i.test(fragment)) return '';
+
+  const allowedTags = new Set([
+    'svg', 'g', 'rect', 'circle', 'ellipse', 'line', 'path',
+    'text', 'defs', 'lineargradient', 'stop', 'polygon', 'polyline'
+  ]);
+  const allowedAttributes = new Set([
+    'xmlns', 'viewbox', 'preserveaspectratio', 'width', 'height',
+    'x', 'y', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry',
+    'd', 'points', 'fill', 'stroke', 'stroke-width', 'stroke-linecap',
+    'stroke-linejoin', 'fill-rule', 'opacity', 'fill-opacity', 'stroke-opacity',
+    'transform', 'font-size', 'font-family', 'font-weight', 'text-anchor',
+    'dominant-baseline', 'offset', 'stop-color', 'stop-opacity', 'id',
+    'vector-effect', 'shape-rendering'
+  ]);
+
+  const tokens = fragment.match(/<[^>]*>/g) || [];
+  if (tokens.length === 0 || tokens.join('') !== fragment.replace(/[^<]*?(?=<|$)/g, '')) {
+    // Reject unmatched or malformed angle-bracket markup rather than trying to repair it.
+    if (fragment.replace(/<[^>]*>/g, '').includes('<')) return '';
   }
-  return cleaned;
+
+  const stack: string[] = [];
+  const sanitizedTags: string[] = [];
+  const tagPattern = /^<\s*(\/?)\s*([A-Za-z][A-Za-z0-9:-]*)([\s\S]*?)\s*(\/?)\s*>$/;
+
+  for (const token of tokens) {
+    const match = token.match(tagPattern);
+    if (!match) return '';
+    const closing = match[1] === '/';
+    const tagName = match[2];
+    const normalizedTag = tagName.toLowerCase();
+    const rawAttributes = match[3];
+    const selfClosing = match[4] === '/';
+
+    if (!allowedTags.has(normalizedTag)) return '';
+
+    if (closing) {
+      if (selfClosing || rawAttributes.trim() || stack.pop() !== normalizedTag) return '';
+      sanitizedTags.push('</' + tagName + '>');
+      continue;
+    }
+
+    const safeAttributes: string[] = [];
+    const attributePattern = /([A-Za-z_:][A-Za-z0-9:_.-]*)\s*=\s*("([^"]*)"|'([^']*)')/g;
+    let attributeMatch: RegExpExecArray | null;
+    let parsedLength = 0;
+
+    while ((attributeMatch = attributePattern.exec(rawAttributes)) !== null) {
+      parsedLength += attributeMatch[0].length;
+      const name = attributeMatch[1];
+      const normalizedName = name.toLowerCase();
+      const value = attributeMatch[3] ?? attributeMatch[4] ?? '';
+
+      if (!allowedAttributes.has(normalizedName)) continue;
+      if (/javascript:|vbscript:|data:|https?:|<|>|[\u0000-\u001f]/i.test(value)) return '';
+      if (/url\s*\(/i.test(value) && !/^url\(\s*#[A-Za-z0-9_.-]+\s*\)$/i.test(value)) return '';
+      safeAttributes.push(name + '="' + value.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/gi, '&amp;') + '"');
+    }
+
+    // Anything that resembles an attribute but was not parsed is malformed and rejected.
+    const remaining = rawAttributes.replace(attributePattern, '').replace(/[\/\s]/g, '');
+    if (remaining) return '';
+
+    sanitizedTags.push('<' + tagName + (safeAttributes.length ? ' ' + safeAttributes.join(' ') : '') + (selfClosing ? '/>' : '>'));
+    if (!selfClosing) stack.push(normalizedTag);
+  }
+
+  if (stack.length !== 0) return '';
+  const sanitized = sanitizedTags.join('');
+  if (!/^<svg\b/i.test(sanitized) || !/<\/svg>$/i.test(sanitized)) return '';
+  if (!/\sxmlns=/i.test(sanitized)) {
+    return sanitized.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  return sanitized;
 }
 
 /**
