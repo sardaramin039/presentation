@@ -147,7 +147,7 @@ export function validateGeneratedPresentationOutput(
       ...points,
       JSON.stringify(slide['comparisonTable'] ?? '')
     ].join(' ');
-    const ungroundedPercentagePattern = /(?:[0-9٠-٩۰-۹]+(?:[.,٫][0-9٠-٩۰-۹]+)?\\s*(?:%|٪|percent(?:age)?)|(?:%|٪)\\s*[0-9٠-٩۰-۹]+)/iu;
+    const ungroundedPercentagePattern = /(?:[0-9٠-٩۰-۹]+(?:[.,٫][0-9٠-٩۰-۹]+)?\s*(?:%|٪|percent(?:age)?)|(?:%|٪)\s*[0-9٠-٩۰-۹]+)/iu;
     if (ungroundedPercentagePattern.test(quantitativeText)) {
       throw new PresentationOutputValidationError(
         'ڕێژەی سەدی بێ داتاسێتی ژمارەییی پشتڕاستکراو ڕێگەپێدراو نییە.'
