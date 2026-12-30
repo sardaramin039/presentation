@@ -129,10 +129,16 @@ export function validateGeneratedPresentationOutput(
     if (points.some(point => point.length < 12)) {
       throw new PresentationOutputValidationError('هەموو خاڵەکانی سلایدی ' + slideNumberExpected + ' دەبێت زانیاریی بەمانا و ڕوون بگەیەنن.');
     }
-    const speakerWordCount = speakerNotes.split(/\s+/u).filter(Boolean).length;
-    const minimumSpeakerWords = slideNumberExpected === 1 || slideNumberExpected === slides.length
-      ? 25
-      : 40;
+    const speakerWordCount = speakerNotes.split(/\\s+/u).filter(Boolean).length;
+    // Match the generation brief: a full script, not a short note. A single-slide
+    // deck serves as both opening and closing, so use the closing threshold.
+    const minimumSpeakerWords = slides.length === 1
+      ? 60
+      : slideNumberExpected === 1
+        ? 40
+        : slideNumberExpected === slides.length
+          ? 60
+          : 80;
     if (!speakerNotes || speakerWordCount < minimumSpeakerWords) {
       throw new PresentationOutputValidationError(
         'وتەی پێشکەشکاری سلایدی ' + slideNumberExpected +
