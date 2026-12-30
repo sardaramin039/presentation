@@ -88,7 +88,7 @@ jobs:
             appId: '1:123456789012:web:abcdef0123456789abcdef',
             apiKey: 'demo-api-key',
             authDomain: 'localhost',
-            firestoreDatabaseId: 'ai-studio-abac7f04-0562-4741-bc39-ca74dcbb2298',
+            firestoreDatabaseId: '(default)',
             storageBucket: 'demo-presentation.appspot.com',
             messagingSenderId: '123456789012',
             measurementId: ''
@@ -106,7 +106,6 @@ jobs:
           GCLOUD_PROJECT: demo-presentation
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
-          FIRESTORE_DATABASE_ID: ai-studio-abac7f04-0562-4741-bc39-ca74dcbb2298
         run: |
           firebase --config firebase.emulator.json emulators:exec \
             --project demo-presentation \
