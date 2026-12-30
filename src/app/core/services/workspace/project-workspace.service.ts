@@ -104,7 +104,9 @@ export class ProjectWorkspaceService {
     this.syncError.set(null);
     this.syncState.set(uid ? 'loading' : 'local');
 
-    const localProjects = this.loadFromStorage(uid);
+    // Capture local data before the network request, then re-read after it
+    // resolves. Users may edit while cloud loading is in progress.
+    let localProjects = this.loadFromStorage(uid);
     let cloudProjects: AcademicProject[] = [];
     let cloudLoaded = !uid;
 
@@ -121,6 +123,9 @@ export class ProjectWorkspaceService {
 
     if (sequence !== this.userSwitchSequence) return;
 
+    // Re-read the UID-scoped local store so edits made during the asynchronous
+    // Firestore fetch participate in conflict resolution instead of being lost.
+    localProjects = this.loadFromStorage(uid);
     this.cloudSyncReady = Boolean(uid && cloudLoaded);
     const merged = this.mergeProjects(localProjects, cloudProjects);
     this.projects.set(merged);
