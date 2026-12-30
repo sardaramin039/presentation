@@ -1,6 +1,5 @@
 import { Injectable } from '@angular/core';
 import { PromptInjectionDefense } from '../../utils/prompt-injection-defense.utils';
-import { SecureStorageUtils } from '../../utils/secure-storage.utils';
 
 export interface QualityGateResult {
   suiteName: string;
@@ -17,6 +16,7 @@ export interface ProductionAuditSummary {
   totalSuites: number;
   passedSuites: number;
   failedSuites: number;
+  blockedSuites: number;
   averageScore: number;
   results: QualityGateResult[];
   statusMessage: string;
