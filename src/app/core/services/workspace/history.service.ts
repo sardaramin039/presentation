@@ -139,9 +139,7 @@ export class HistoryService {
       createdAt: snapshot.createdAt,
       updatedAt: new Date().toISOString(),
       slides: snapshot.slides,
-      ...(metadata.executiveSummary || snapshot.executiveSummary
-        ? { executiveSummary: metadata.executiveSummary || snapshot.executiveSummary }
-        : {}),
+      executiveSummary: metadata.executiveSummary ?? snapshot.executiveSummary ?? '',
       slideTheme: metadata.slideTheme,
       exportTheme: metadata.exportTheme,
       transitionStyle: metadata.transitionStyle,
