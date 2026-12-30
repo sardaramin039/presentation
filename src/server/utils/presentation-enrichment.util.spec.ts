@@ -151,10 +151,12 @@ describe('presentation enrichment providers', () => {
     );
 
     expect(result[0]).toEqual(slides[0]);
-    expect(result[1].visualData?.chart?.labels).toEqual(['2022', '2023', '2024']);
-    expect(result[1].visualData?.chart?.datasets[0].data).toEqual([14, 18, 23]);
-    expect(result[1].sources?.[0]).toContain('OpenAlex API');
-    expect(result[1].speakerNotes).toContain('نەک پێوانەی ڕووداوێکی جیهانی');
+    const enriched = result[1] as Record<string, unknown>;
+    const visualData = enriched['visualData'] as { chart: { labels: string[]; datasets: Array<{ data: number[] }> } };
+    expect(visualData.chart.labels).toEqual(['2022', '2023', '2024']);
+    expect(visualData.chart.datasets[0].data).toEqual([14, 18, 23]);
+    expect(enriched['sources']).toEqual(expect.arrayContaining([expect.stringContaining('OpenAlex API')]));
+    expect(enriched['speakerNotes']).toContain('نەک پێوانەی ڕووداوێکی جیهانی');
   });
 
   it('treats unavailable registry calls as an empty result rather than failing generation', async () => {
