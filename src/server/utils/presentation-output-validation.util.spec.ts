@@ -80,6 +80,18 @@ describe('generated presentation output validation', () => {
     expect((slide['points'] as string[])[0]).toHaveLength(500);
   });
 
+  it('keeps a bounded image search query but drops untrusted image URLs and unknown fields', () => {
+    const payload = makePresentation();
+    payload.slides[0]['imageSearchTerms'] = 'renewable energy wind turbine farm';
+    payload.slides[0]['imageUrl'] = 'https://example.com/fake-image.jpg';
+    payload.slides[0]['visualData'] = { image: { url: 'https://example.com/untrusted.jpg' } };
+
+    const result = validateGeneratedPresentationOutput(payload, 2);
+    expect(result.slides[0]['imageSearchTerms']).toBe('renewable energy wind turbine farm');
+    expect(result.slides[0]['imageUrl']).toBeUndefined();
+    expect(result.slides[0]['visualData']).toBeUndefined();
+  });
+
   it('rejects percentage claims when the request contains no verified numeric dataset', () => {
     const payload = makePresentation();
     payload.slides[0]['points'] = ['٨٧٪ لە خوێندکاران سەرکەوتوون', 'دووەم خاڵی زانستی'];
