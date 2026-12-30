@@ -51,6 +51,8 @@ export interface Presentation {
   academicLevel: AcademicLevel;
   slides: Slide[];
   createdAt: string;
+  /** Last local/cloud mutation timestamp used to resolve cross-device sync conflicts. */
+  updatedAt?: string;
   transitionStyle?: TransitionStyle;
   annotations?: Record<number, string>;
   verifiedReferences?: string[];
