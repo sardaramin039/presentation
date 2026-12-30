@@ -30,6 +30,14 @@ export class SlideCanvasComponent {
   readonly isRefiningSlide = signal<boolean>(false);
   readonly isGeneratingVisual = signal<boolean>(false);
   readonly actionError = signal<string>('');
+  readonly slideTasks = [
+    { id: 'define', label: 'پێناسەکردن' },
+    { id: 'explain', label: 'ڕوونکردنەوە' },
+    { id: 'example', label: 'نموونە' },
+    { id: 'analyze', label: 'شیکردنەوە' },
+    { id: 'summarize', label: 'کورتکردنەوە' },
+    { id: 'improve', label: 'چاکسازی' }
+  ] as const;
 
   private readonly clearErrorOnSlideChange = effect(() => {
     this.presentationService.activeSlideIndex?.();
