@@ -200,6 +200,21 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
       if (deletionSnapshot.exists()) {
         throw new Error('FIRESTORE_PRESENTATION_DELETED');
       }
+
+      const existingSnapshot = await transaction.get(docRef);
+      if (existingSnapshot.exists()) {
+        const existingData = existingSnapshot.data();
+        const existingUpdatedAt = Date.parse(String(existingData['updatedAt'] || existingData['createdAt'] || ''));
+        const incomingUpdatedAt = Date.parse(String(sanitizedPayload['updatedAt'] || ''));
+        if (
+          Number.isFinite(existingUpdatedAt) &&
+          Number.isFinite(incomingUpdatedAt) &&
+          incomingUpdatedAt < existingUpdatedAt
+        ) {
+          throw new Error('FIRESTORE_STALE_PRESENTATION_WRITE');
+        }
+      }
+
       transaction.set(docRef, sanitizedPayload, { merge: true });
     });
   } catch (error) {
