@@ -404,3 +404,34 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .mini-preview-fade { animation: miniFadeLoop 1.6s ease-in-out infinite; }
 .mini-preview-slide { animation: miniSlideLoop 1.6s ease-in-out infinite; }
 .mini-preview-push { animation: miniPushLoop 1.6s ease-in-out infinite; }
+
+
+/* Give the research and review inspectors the same calm light surface as the rest of the editor. */
+.creation-sidebar [class*="bg-slate-900"] { background: #f7f9fc !important; }
+.creation-sidebar [class*="border-slate-800"] { border-color: var(--app-border) !important; }
+.creation-sidebar [class*="text-slate-400"], .creation-sidebar [class*="text-slate-500"] { color: #8290a3 !important; }
+
+.settings-sidebar [class*="bg-slate-900"] { background: #fff !important; }
+.settings-sidebar [class*="bg-slate-950"] { background: #f7f9fc !important; }
+.settings-sidebar [class*="border-slate-800"], .settings-sidebar [class*="border-slate-700"] { border-color: var(--app-border) !important; }
+.settings-sidebar .text-slate-100, .settings-sidebar .text-slate-200, .settings-sidebar .text-white { color: #26364e !important; }
+.settings-sidebar .text-slate-300, .settings-sidebar .text-slate-400 { color: #718096 !important; }
+.settings-sidebar .text-slate-500 { color: #8a97a8 !important; }
+.settings-sidebar input, .settings-sidebar textarea, .settings-sidebar select {
+  color: #26364e !important;
+  border-color: #dfe6f0 !important;
+  background-color: #f8fafd !important;
+}
+.settings-sidebar input::placeholder, .settings-sidebar textarea::placeholder { color: #9aa5b4 !important; }
+.settings-sidebar h3, .settings-sidebar h4, .settings-sidebar h5 { color: #26364e; }
+
+.workspace-mobile-panels [class*="bg-slate-900"] { background: #fff !important; }
+.workspace-mobile-panels [class*="bg-slate-950"] { background: #f7f9fc !important; }
+.workspace-mobile-panels [class*="border-slate-800"], .workspace-mobile-panels [class*="border-slate-700"] { border-color: var(--app-border) !important; }
+.workspace-mobile-panels .text-slate-100, .workspace-mobile-panels .text-slate-200, .workspace-mobile-panels .text-white { color: #26364e !important; }
+.workspace-mobile-panels .text-slate-300, .workspace-mobile-panels .text-slate-400 { color: #718096 !important; }
+.workspace-mobile-panels input, .workspace-mobile-panels textarea, .workspace-mobile-panels select {
+  color: #26364e !important;
+  border-color: #dfe6f0 !important;
+  background-color: #f8fafd !important;
+}
