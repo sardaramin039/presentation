@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
-import { createAuthMiddleware, type AuthenticatedRequest } from './auth.middleware';
+import { createAuthMiddleware, verifyFirebaseIdToken, type AuthenticatedRequest } from './auth.middleware';
 
 interface MockResponse {
   status: ReturnType<typeof vi.fn>;
@@ -29,6 +29,51 @@ function makeResponse(): { response: Response; mock: MockResponse } {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+function encodeJwtPart(value: unknown): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+function makeUnsignedShapeToken(payload: Record<string, unknown>): string {
+  const header = encodeJwtPart({ alg: 'RS256', kid: 'untrusted-test-key' });
+  return header + '.' + encodeJwtPart(payload) + '.signature';
+}
+
+describe('verifyFirebaseIdToken required claims', () => {
+  const basePayload = {
+    iss: 'https://securetoken.google.com/annular-xenolalia-x71nt',
+    aud: 'annular-xenolalia-x71nt',
+    sub: 'claim-test-user',
+    exp: Math.floor(Date.now() / 1000) + 3600
+  };
+
+  it('rejects a token without a numeric issued-at claim before key lookup', async () => {
+    await expect(verifyFirebaseIdToken(makeUnsignedShapeToken(basePayload))).resolves.toMatchObject({
+      valid: false,
+      reason: 'INVALID_ISSUED_AT'
+    });
+  });
+
+  it('rejects a token without a numeric authentication-time claim before key lookup', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    await expect(verifyFirebaseIdToken(makeUnsignedShapeToken({ ...basePayload, iat: now }))).resolves.toMatchObject({
+      valid: false,
+      reason: 'INVALID_AUTH_TIME'
+    });
+  });
+
+  it('rejects a token whose authentication time is after its issued-at time', async () => {
+    const now = Math.floor(Date.now() / 1000);
+    await expect(verifyFirebaseIdToken(makeUnsignedShapeToken({
+      ...basePayload,
+      iat: now,
+      auth_time: now + 600
+    }))).resolves.toMatchObject({
+      valid: false,
+      reason: 'INVALID_AUTH_TIME'
+    });
+  });
 });
 
 describe('createAuthMiddleware', () => {
