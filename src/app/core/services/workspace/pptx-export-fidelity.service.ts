@@ -122,18 +122,11 @@ export class PptxExportFidelityService {
       pptx.layout = exportSpec.aspectRatio === '4:3' ? 'LAYOUT_4x3' : 'LAYOUT_16x9';
 
       const theme = exportSpec.theme;
-      const language = exportSpec.language === 'ar'
-        ? 'ar-SA'
-        : exportSpec.language === 'fa'
-          ? 'fa-IR'
-          : exportSpec.language === 'en'
-            ? 'en-US'
-            : 'ckb-IQ';
       pptx.theme = {
         headFontFace: theme.fontFamilyTitle || 'Noto Sans Arabic',
-        bodyFontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
-        lang: language
+        bodyFontFace: theme.fontFamilyBody || 'Noto Sans Arabic'
       };
+      pptx.rtlMode = exportSpec.language !== 'en';
 
       for (const slideSpec of exportSpec.slides) {
         const slide = pptx.addSlide();
@@ -186,8 +179,8 @@ export class PptxExportFidelityService {
             const data: TableElement = element.data;
 
             const tableRows = [
-              data.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: exportSpec.language !== 'en', align: 'right' } })),
-              ...data.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: exportSpec.language !== 'en', align: 'right' } })))
+              data.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: exportSpec.language !== 'en', align: 'right' as const } })),
+              ...data.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: exportSpec.language !== 'en', align: 'right' as const } })))
             ];
 
             slide.addTable(tableRows, {
