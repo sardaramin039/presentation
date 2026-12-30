@@ -94,13 +94,12 @@ export class ExportService {
     this.isExporting.set(true);
     try {
       // ١. دروستکردنی مۆدێلی ستانداردی سلایدەکان
-      const pptxObjectModel = (exportTheme === 'professional' && !summary && !getKurdishLevelName)
-        ? this.pptxModelService.buildEditableModel(presentation)
-        : this.pptxModelService.buildEditableModel(presentation, {
-            exportTheme,
-            summary,
-            getKurdishLevelName
-          });
+      const pptxObjectModel = this.pptxModelService.buildEditableModel(presentation, {
+        exportTheme,
+        summary,
+        getKurdishLevelName,
+        userId: this.currentUserId
+      });
 
       // ٢. پشکنینی کوالێتی و ڕێکخستنی فۆنت و ڕەنگەکان (Fidelity Check)
       const validatedModel = this.fidelityService.validateAndRepair(pptxObjectModel);
