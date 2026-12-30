@@ -88,10 +88,11 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly autosaveService = inject(AutosaveService);
 
   private lastHistoryOwnerUid: string | null | undefined = undefined;
+  private historyLoadSequence = 0;
   private readonly userScopedHistoryEffect = effect(() => {
     const loading = this.authService.isLoading();
     const user = this.authService.currentUser();
-    if (!loading) this.loadUserDataAndHistory(user?.uid ?? null);
+    if (!loading) void this.loadUserDataAndHistory(user?.uid ?? null);
   });
 
   // View Navigation: Opens directly into the clean Presentation Studio
@@ -357,6 +358,7 @@ export class AppComponent implements OnInit, OnDestroy {
         pres.id
       );
       this.executiveSummary.set(summary);
+      this.autoSaveDraft();
     } catch (err: unknown) {
       console.error('Executive summary error:', err);
       this.errorMessage.set(err instanceof Error ? err.message : 'دروستکردنی پوختەی زانستی سەرکەوتوو نەبوو.');
@@ -382,6 +384,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const cachedQa = this.presentationService.getAssociatedAudienceQa(pres.id);
     if (cachedQa && cachedQa.questions.length > 0) {
       this.presentationService.addAudienceQaSlide(cachedQa);
+      this.autoSaveDraft();
       return;
     }
     this.openModal('prep-qa');
@@ -448,6 +451,7 @@ export class AppComponent implements OnInit, OnDestroy {
       );
 
       this.executiveSummary.set(this.presentationService.getAssociatedSummary(pres.id));
+      this.autoSaveDraft();
       this.activeMobileView.set('canvas');
       this.closeMobileControls();
 
@@ -485,9 +489,29 @@ export class AppComponent implements OnInit, OnDestroy {
     this.closeMobileControls();
   }
 
-  deleteHistoryItem(id: string, event?: Event): void {
+  async deleteHistoryItem(id: string, event?: Event): Promise<void> {
     if (event) event.stopPropagation();
     const user = this.authService.currentUser();
+    const activePresentation = this.presentationService.currentPresentation();
+    const isActivePresentation = activePresentation?.id === id;
+
+    if (isActivePresentation) {
+      this.presentationService.setPresentation(null);
+      this.autosaveService.clearDraft(user?.uid);
+    }
+
+    if (user?.uid) {
+      try {
+        await this.historyService.deleteCloudPresentation(user.uid, id);
+      } catch {
+        if (isActivePresentation && activePresentation) {
+          this.presentationService.setPresentation(activePresentation);
+        }
+        this.errorMessage.set('سڕینەوەی پێشکەشکردن لە کلاود سەرکەوتوو نەبوو؛ داتاکە لە مێژوودا پارێزرا.');
+        return;
+      }
+    }
+
     const updated = this.historyService.deleteFromHistory(this.history(), id, user?.uid);
     this.history.set(updated);
   }
@@ -608,28 +632,74 @@ export class AppComponent implements OnInit, OnDestroy {
     this.showToast('بە سەرکەوتوویی کۆپی کرا');
   }
 
-  private loadUserDataAndHistory(userId: string | null): void {
+  private async loadUserDataAndHistory(userId: string | null): Promise<void> {
     if (this.lastHistoryOwnerUid === userId) return;
     this.lastHistoryOwnerUid = userId;
+    const loadSequence = ++this.historyLoadSequence;
+    this.historyService.setActiveCloudUser(userId);
 
     // Clear the previous account's active presentation before loading the new
-    // account's history. Never leave one user's draft visible after an account switch.
+    // account's local and cloud history.
     this.presentationService.setPresentation(null);
     this.executiveSummary.set('');
 
-    const hist = this.historyService.loadHistory(userId);
+    const localHistory = this.historyService.loadHistory(userId);
+    let cloudRecords: Awaited<ReturnType<HistoryService['loadCloudPresentations']>> = [];
+
+    if (userId) {
+      try {
+        cloudRecords = await this.historyService.loadCloudPresentations(userId);
+      } catch {
+        // Keep the user's local history available when cloud access is unavailable
+        // (for example, before email verification or during a temporary outage).
+      }
+    }
+    if (loadSequence !== this.historyLoadSequence) return;
+
+    const mergedById = new Map<string, Presentation>();
+    for (const item of localHistory) mergedById.set(item.id, item);
+
+    for (const cloud of cloudRecords) {
+      const cloudPresentation: Presentation = {
+        id: cloud.id,
+        title: cloud.title,
+        topic: cloud.topic,
+        academicLevel: cloud.academicLevel,
+        createdAt: cloud.createdAt,
+        updatedAt: cloud.updatedAt,
+        slides: cloud.slides,
+        ...(cloud.annotations ? { annotations: cloud.annotations } : {}),
+        ...(cloud.verifiedReferences ? { verifiedReferences: cloud.verifiedReferences } : {})
+      };
+      const existing = mergedById.get(cloud.id);
+      const cloudTimestamp = Date.parse(cloud.updatedAt || cloud.createdAt);
+      const localTimestamp = existing
+        ? Date.parse(existing.updatedAt || existing.createdAt)
+        : Number.NEGATIVE_INFINITY;
+      if (!existing || (Number.isFinite(cloudTimestamp) && cloudTimestamp > localTimestamp)) {
+        mergedById.set(cloud.id, cloudPresentation);
+      }
+    }
+
+    const hist = [...mergedById.values()]
+      .sort((a, b) => {
+        const aTime = Date.parse(a.updatedAt || a.createdAt);
+        const bTime = Date.parse(b.updatedAt || b.createdAt);
+        return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
+      })
+      .slice(0, 10);
+
+    this.historyService.replaceHistory(hist, userId);
     this.history.set(hist);
 
     const draft = this.autosaveService.loadDraft(userId);
     const draftTimestamp = draft?.savedAt
       ? Date.parse(draft.savedAt)
       : Date.parse(draft?.presentation.createdAt || '');
-    const latestHistoryTimestamp = Date.parse(hist[0]?.createdAt || '');
-    const draftMatchesLatestHistory = Boolean(draft && hist[0]?.id === draft.presentation.id);
+    const latestHistoryTimestamp = Date.parse(hist[0]?.updatedAt || hist[0]?.createdAt || '');
     const shouldRestoreDraft = Boolean(
       draft &&
-      (draftMatchesLatestHistory ||
-        !hist[0] ||
+      (!hist[0] ||
         (Number.isFinite(draftTimestamp) &&
           (!Number.isFinite(latestHistoryTimestamp) || draftTimestamp >= latestHistoryTimestamp)))
     );
@@ -640,8 +710,18 @@ export class AppComponent implements OnInit, OnDestroy {
       this.presentationService.exportTheme.set(draft.exportTheme);
       this.executiveSummary.set(this.presentationService.getAssociatedSummary(draft.presentation.id));
     } else if (hist.length > 0) {
-      this.presentationService.setPresentation(hist[0]);
-      this.executiveSummary.set(this.presentationService.getAssociatedSummary(hist[0].id));
+      const latest = hist[0];
+      const cloudRecord = cloudRecords.find(record => record.id === latest.id);
+      this.presentationService.setPresentation(latest);
+      if (cloudRecord?.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(cloudRecord.slideTheme)) {
+        this.presentationService.slideTheme.set(cloudRecord.slideTheme as SlideTheme);
+      }
+      if (cloudRecord?.exportTheme && ['professional', 'academic', 'creative'].includes(cloudRecord.exportTheme)) {
+        this.presentationService.exportTheme.set(cloudRecord.exportTheme as ExportTheme);
+      }
+      this.executiveSummary.set(
+        cloudRecord?.executiveSummary || this.presentationService.getAssociatedSummary(latest.id)
+      );
     }
   }
 
@@ -669,13 +749,23 @@ export class AppComponent implements OnInit, OnDestroy {
     const pres = this.presentationService.currentPresentation();
     if (!pres) return;
     const user = this.authService.currentUser();
+    const slideTheme = this.presentationService.slideTheme();
+    const exportTheme = this.presentationService.exportTheme();
+    const executiveSummary = this.executiveSummary() || this.presentationService.getAssociatedSummary(pres.id);
+
     this.autosaveService.saveDraft(
       pres,
-      this.presentationService.slideTheme(),
-      this.presentationService.exportTheme(),
+      slideTheme,
+      exportTheme,
       'fade',
       user?.uid
     );
+    this.historyService.queueCloudSave(user?.uid ?? null, pres, {
+      slideTheme,
+      exportTheme,
+      transitionStyle: 'fade',
+      ...(executiveSummary ? { executiveSummary } : {})
+    });
   }
 }
 
