@@ -54,6 +54,15 @@ export class AutosaveService implements OnDestroy {
     }
   }
 
+  clearDraft(userId?: string | null): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.removeItem(this.getStorageKey(userId));
+    } catch {
+      // Storage may be unavailable in private browsing or hardened contexts.
+    }
+  }
+
   loadDraft(userId?: string | null): AutosaveState | null {
     if (typeof window === 'undefined') return null;
     try {
