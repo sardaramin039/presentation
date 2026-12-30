@@ -1,7 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { Presentation, SlideTheme, ExportTheme, TransitionStyle } from '../../models/presentation.model';
 import { STORAGE_KEYS } from '../../constants/app.constants';
-import { CloudDbService, FirebasePresentation } from './cloud-db.service';
+import { CloudDbService, FirebasePresentation, FirebasePresentationDeletion } from './cloud-db.service';
 
 export type PresentationCloudSyncState = 'idle' | 'pending' | 'synced' | 'error';
 
@@ -98,6 +98,16 @@ export class HistoryService {
       const presentations = await this.cloudDb.loadPresentations(userId);
       if (this.activeCloudUserId === userId) this.cloudSyncState.set('synced');
       return presentations;
+    } catch (error) {
+      if (this.activeCloudUserId === userId) this.cloudSyncState.set('error');
+      throw error;
+    }
+  }
+
+  async loadCloudPresentationDeletions(userId: string): Promise<FirebasePresentationDeletion[]> {
+    if (this.activeCloudUserId !== userId) throw new Error('CLOUD_USER_CONTEXT_CHANGED');
+    try {
+      return await this.cloudDb.loadPresentationDeletions(userId);
     } catch (error) {
       if (this.activeCloudUserId === userId) this.cloudSyncState.set('error');
       throw error;
