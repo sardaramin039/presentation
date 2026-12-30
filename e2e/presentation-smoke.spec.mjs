@@ -20,6 +20,13 @@ test('editor renders in Sorani RTL and creation controls work', async ({ page },
 
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
+  const responseHeaders = response?.headers() || {};
+  expect(responseHeaders['x-content-type-options']).toBe('nosniff');
+  expect(responseHeaders['x-frame-options']).toBe('SAMEORIGIN');
+  expect(responseHeaders['referrer-policy']).toBe('strict-origin-when-cross-origin');
+  expect(responseHeaders['permissions-policy']).toContain('camera=()');
+  expect(responseHeaders['cross-origin-opener-policy']).toBe('same-origin-allow-popups');
+  expect(responseHeaders['content-security-policy']).toContain("frame-ancestors 'self'");
   const serverRenderedHtml = await response.text();
   expect(serverRenderedHtml).toContain('id="topic-input"');
 
