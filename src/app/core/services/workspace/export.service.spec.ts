@@ -66,6 +66,26 @@ describe('ExportService', () => {
     expect(service.isExporting()).toBe(false);
   });
 
+  it('creates a DOCX presenter script export from the active slide notes', () => {
+    const presentation = {
+      id: 'speaker-docx',
+      title: 'Academic Seminar',
+      slides: [{
+        slideNumber: 1,
+        title: 'Research background',
+        points: ['First point', 'Second point'],
+        speakerNotes: 'A complete presenter script for the first slide.',
+        visualSuggestion: ''
+      }]
+    } as any;
+
+    const bytes = service.exportSpeakerNotesToDocx(presentation);
+
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+    expect(bytes.length).toBeGreaterThan(300);
+  });
+
   it('should enforce single-lock isExporting() and prevent duplicate concurrent PPTX or PDF downloads', async () => {
     let resolvePptx!: () => void;
     mockPptxModelService.generateAndDownloadFile.mockImplementationOnce(
