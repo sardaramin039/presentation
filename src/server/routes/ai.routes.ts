@@ -499,11 +499,12 @@ aiRouter.post('/refine-slide', async (req: Request, res: Response) => {
     const rawSlide = req.body?.slide;
     const rawInstruction = req.body?.instruction;
 
-    if (!rawSlide || !rawInstruction) {
-      return res.status(400).json({ error: 'تکایە سلاید و ڕێنمایی چاککردنەکە دیاری بکە.' });
+    const cleanInstruction = sanitizeString(rawInstruction, 500);
+    if (!rawSlide || !cleanInstruction) {
+      return res.status(400).json({ error: 'تکایە سلاید و ڕێنماییەکی دروستی چاککردنەوە دیاری بکە.' });
     }
 
-    const guardedInstruction = inspectAndBoundInput(rawInstruction, 500, 'refinement_instruction');
+    const guardedInstruction = inspectAndBoundInput(cleanInstruction, 500, 'refinement_instruction');
     if (guardedInstruction.blocked) {
       return res.status(400).json({
         error: 'ڕێنماییەکە بەندەکانی ئاسایشی پشکنینی شکاندووە.',
