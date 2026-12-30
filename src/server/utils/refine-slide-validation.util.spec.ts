@@ -51,7 +51,7 @@ describe('slide refinement validation', () => {
       title: 'ناونیشانی چاککراو',
       subtitle: 'ژێرناونیشانی نوێ',
       points: ['خاڵی چاککراو'],
-      speakerNotes: 'تێبینیی نوێ بۆ پێشکەشکار',
+      speakerNotes: 'ئەمە وتەی پێشکەشکارە بۆ ڕوونکردنەوەی زانستی و پەیوەندیی خاڵەکان. '.repeat(15),
       visualSuggestion: 'دیزاینی چاککراو',
       sources: ['ساختە', 'نەناسراو'],
       admin: true
@@ -62,10 +62,26 @@ describe('slide refinement validation', () => {
       title: 'ناونیشانی چاککراو',
       subtitle: 'ژێرناونیشانی نوێ',
       points: ['خاڵی چاککراو'],
-      speakerNotes: 'تێبینیی نوێ بۆ پێشکەشکار',
+      speakerNotes: 'ئەمە وتەی پێشکەشکارە بۆ ڕوونکردنەوەی زانستی و پەیوەندیی خاڵەکان. '.repeat(15),
       visualSuggestion: 'دیزاینی چاککراو',
       sources: ['Doe, 2022']
     });
+  });
+
+  it('rejects refinement output that degrades a middle slide to short presenter notes', () => {
+    const prepared = prepareSlideRefinementInput(baseSlide);
+    expect(prepared.ok).toBe(true);
+    if (!prepared.ok) return;
+
+    const result = validateSlideRefinementOutput({
+      slideNumber: 3,
+      title: 'ناونیشانی چاککراو',
+      points: ['خاڵی یەکەم', 'خاڵی دووەم'],
+      speakerNotes: 'تێبینییەکی کورت بۆ پێشکەشکار.',
+      visualSuggestion: 'هێڵکارییەکی ڕوون'
+    }, prepared.value);
+
+    expect(result).toBeNull();
   });
 
   it('preserves full presenter narration and long canonical references during refinement', () => {
