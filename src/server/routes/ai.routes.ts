@@ -348,6 +348,7 @@ aiRouter.post('/generate-presentation', async (req: Request, res: Response) => {
       ? req.body.sources.map((s: unknown) => sanitizeString(s, 500)).filter(Boolean).slice(0, 15)
       : [];
     const providedSources: string[] = [];
+    const guardedProvidedSources: string[] = [];
     for (let index = 0; index < rawProvidedSources.length; index++) {
       // The browser can alter verificationStatus/registry fields. Strip all such
       // claims and explicitly label client metadata as unverified on the server.
@@ -364,6 +365,7 @@ aiRouter.post('/generate-presentation', async (req: Request, res: Response) => {
         });
       }
       providedSources.push(normalizedSource);
+      guardedProvidedSources.push(guardedSource.text);
     }
 
     // Reserve the generation quota only after all cheap input/source validation
@@ -386,7 +388,7 @@ aiRouter.post('/generate-presentation', async (req: Request, res: Response) => {
 
     const sourcesInstruction = providedSources.length > 0
       ? `تەنها ئەم تۆمارە بیبلیۆگرافییانەی بەکارهێنەر بەکاربهێنە؛ هیچ سەرچاوەیەکی دەرەکی لە خۆتەوە زیاد مەکە:
-${providedSources.map((s, i) => `${i + 1}. ${s}`).join('\n')}
+${guardedProvidedSources.map((s, i) => `${i + 1}. ${s}`).join('\n')}
 
 یاسای متمانەی سێرڤەر: هەموو ئەم تۆمارانە لە browser ـەوە هاتوون و لەلایەن سێرڤەرەوە بە Crossref/OpenAlex دووبارە پشتڕاست نەکراونەتەوە. خانەی serverVerificationStatus بە شێوەی هەمیشە unverified_on_server ـە؛ هەرگیز ئەوانە بە verified ناونەبە، وەک بەڵگەی پشتگیریی بانگەشەی زانستی پیشانیان مەدە، و هیچ DOI، نووسەر، ساڵ، گۆڤار، ژمارەی لاپەڕە یان URL زیاد مەکە کە لە تۆمارە نێردراوەکەدا نییە. ئەگەر ناتوانیت سەرچاوەکە بە شێوەیەکی ڕاست و ناوەڕۆکیی بەکارهێنەر-دابینکراو پیشان بدەیت، خانەی sources بە بەتاڵی جێبهێڵە. هەر دانەیەک لە sources دەبێت هەمان دەقی تۆماری نێردراو بێت؛ هیچ دەستکاری یان کورتکردنەوەیەک مەکە.`
       : 'هیچ تۆمارێکی سەرچاوە بۆ ئەم بابەتە نەنێردراوە. هیچ ناوی کتێب، توێژەر، گۆڤار، DOI، URL، ساڵ یان ژمارەی لاپەڕە هەڵمەبەستە. خانەی sources لە هەموو سلایدەکاندا بە بەتاڵی جێبهێڵە و بانگەشەکان بە ڕوونی وەک ڕوونکردنەوەی گشتی نیشان بدە، نەک بەڵگەی سەرچاوەی پشتڕاستکراو.';
