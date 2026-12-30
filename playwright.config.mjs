@@ -40,7 +40,8 @@ export default defineConfig({
     timeout: 60_000,
     env: {
       PORT: '3000',
-      NODE_ENV: 'test'
+      NODE_ENV: 'test',
+      NG_ALLOWED_HOSTS: '127.0.0.1,localhost'
     }
   }
 });
