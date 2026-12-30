@@ -121,7 +121,10 @@ export class DataVisualizationService {
       evidenceMap.evidenceId === evidence?.id &&
       evidenceMap.claimId === evidence?.claimId &&
       evidenceMap.sourceId &&
-      evidenceMap.sourceId !== 'source_root'
+      evidenceMap.sourceId !== 'source_root' &&
+      citationMap?.sourceId === evidenceMap.sourceId &&
+      Boolean(citationMap.inText.trim()) &&
+      Boolean(citationMap.fullReference.trim())
     );
 
     let dataStatus: VisualDataStatus = 'data_missing';
