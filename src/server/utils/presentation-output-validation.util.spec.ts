@@ -67,6 +67,22 @@ describe('generated presentation output validation', () => {
     expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/٢ تا ٦/);
   });
 
+  it('rejects duplicate slide titles and placeholder-length points', () => {
+    const duplicateTitles = makePresentation();
+    duplicateTitles.slides[1]['title'] = duplicateTitles.slides[0]['title'];
+    expect(() => validateGeneratedPresentationOutput(duplicateTitles, 2)).toThrow(/دووبارە بووەتەوە/);
+
+    const shortPoints = makePresentation();
+    shortPoints.slides[0]['points'] = ['کورت', 'خاڵی دووەم'];
+    expect(() => validateGeneratedPresentationOutput(shortPoints, 2)).toThrow(/بەمانا/);
+  });
+
+  it('requires substantial speaker notes rather than a placeholder sentence', () => {
+    const payload = makePresentation();
+    payload.slides[0]['speakerNotes'] = 'تێبینیی کورت.';
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/وتەی پێشکەشکاری/);
+  });
+
   it('requires a closing Q&A or gratitude slide', () => {
     const payload = makePresentation();
     payload.slides[1] = makeSlide(2, 'کۆتایی و پوختە');
