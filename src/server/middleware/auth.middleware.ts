@@ -69,7 +69,7 @@ async function fetchGooglePublicKeys(forceRefresh = false): Promise<Record<strin
   } catch {
     // Keep the last-known Google key set during a temporary metadata outage.
   }
-  return googlePublicKeysCache?.keys || {};
+  return googlePublicKeysCache && Date.now() < googlePublicKeysCache.expiresAt ? googlePublicKeysCache.keys : {};
 }
 function decodeJwt(token: string): DecodedJwt | null {
   try {
@@ -208,7 +208,7 @@ export async function verifyFirebaseIdToken(
     valid: true,
     uid: payload.sub,
     email: typeof payload.email === 'string' ? payload.email : undefined,
-    emailVerified: Boolean(payload.email_verified)
+    emailVerified: payload.email_verified === true
   };
 }
 
