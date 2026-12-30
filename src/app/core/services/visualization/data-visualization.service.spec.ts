@@ -22,7 +22,11 @@ describe('DataVisualizationService', () => {
     slideType: 'data',
     layoutIntent: 'data_viz',
     contentPlan: {
-      supportingClaims: [],
+      supportingClaims: [{
+        id: 'c1',
+        statement: 'ڕێژەی گەشەی ئابووری',
+        status: 'supported'
+      }],
       evidence: [
         {
           id: 'ev1',
@@ -74,6 +78,21 @@ describe('DataVisualizationService', () => {
     const unverifiedSpec = service.generateDataVizSpec(unverifiedPlan);
     expect(unverifiedSpec?.hasRealData).toBe(false);
     expect(unverifiedSpec?.isFactual).toBe(false);
+
+    const unsupportedClaimPlan: SlidePlan = {
+      ...mockSlidePlan,
+      contentPlan: {
+        ...mockSlidePlan.contentPlan,
+        supportingClaims: [{
+          id: 'c1',
+          statement: 'ڕێژەی گەشەی ئابووری',
+          status: 'unsupported'
+        }]
+      }
+    };
+    const unsupportedClaimSpec = service.generateDataVizSpec(unsupportedClaimPlan);
+    expect(unsupportedClaimSpec?.hasRealData).toBe(false);
+    expect(unsupportedClaimSpec?.isFactual).toBe(false);
 
     const qualitativePlan: SlidePlan = {
       ...mockSlidePlan,
