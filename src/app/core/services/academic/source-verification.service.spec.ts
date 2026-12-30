@@ -68,12 +68,14 @@ describe('SourceVerificationService — external registry gate', () => {
     const result = await createService().verifySource(source);
     expect(result.status).toBe('unverified');
     expect(result.verificationProvider).toContain('No external registry');
+    expect(result.confidence).toBe(0);
   });
 
   it('marks a source verified only when an external provider confirms its identity', async () => {
     const result = await createService([new StaticProvider('verified')]).verifySource(source);
     expect(result.status).toBe('verified');
     expect(result.verificationProvider).toBe('TestRegistry');
+    expect(result.confidence).toBe(1);
   });
 
   it('checks a secondary registry even after a complete primary identity match', async () => {
@@ -94,6 +96,7 @@ describe('SourceVerificationService — external registry gate', () => {
   it('preserves a partial result when the registry record is incomplete', async () => {
     const result = await createService([new StaticProvider('partially_verified')]).verifySource(source);
     expect(result.status).toBe('partially_verified');
+    expect(result.confidence).toBe(0.4);
   });
 
   it('does not allow a positive registry result to override a conflicting registry result', async () => {
