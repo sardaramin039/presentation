@@ -107,6 +107,7 @@ describe('HistoryService cloud presentation sync', () => {
     expect(cloudDb.savePresentation).toHaveBeenLastCalledWith('user-1', expect.objectContaining({
       title: 'Saved version'
     }));
+    expect(service.cloudSyncState()).toBe('synced');
   });
 
   it('cancels pending writes when the authenticated account changes', async () => {
