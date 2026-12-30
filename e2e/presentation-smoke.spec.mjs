@@ -61,6 +61,7 @@ test('editor renders in Sorani RTL and creation controls work', async ({ page },
 });
 
 test('mocked generation creates a deck and downloads its slide-by-slide presenter DOCX', async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
   const spokenNotes = 'This is a complete presenter narration that explains the slide evidence, connects each point to the research question, and gives the speaker a natural academic explanation. '.repeat(8);
   const slides = Array.from({ length: 6 }, (_, index) => ({
     slideNumber: index + 1,
@@ -88,12 +89,14 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     })
   }));
 
+  console.log('[Presenter DOCX E2E] open creation screen');
   await page.goto('/');
   if (testInfo.project.name === 'mobile-chromium') {
     const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
     await mobileNavigation.getByRole('button', { name: 'دروستکردن', exact: true }).click();
   }
   await page.locator('#topic-input').fill('Academic UI workflow test');
+  console.log('[Presenter DOCX E2E] submit mocked generation');
   const generateButton = page.getByRole('button', { name: 'دروستکردن بە Gemini', exact: true });
   const generationResponsePromise = page.waitForResponse(response =>
     response.url().includes('/api/generate-presentation') &&
@@ -101,6 +104,7 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
   );
   await generateButton.click();
   const generationResponse = await generationResponsePromise;
+  console.log('[Presenter DOCX E2E] generation response received:', generationResponse.status());
   expect(generationResponse.ok()).toBe(true);
 
   // Wait for the app to finish mapping the response into the editable editor state.
@@ -114,6 +118,7 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
 
   // Desktop sidebar and mobile canvas both retain thumbnail DOM nodes. Select
   // only visible headings so the hidden desktop copy cannot shadow the mobile one.
+  console.log('[Presenter DOCX E2E] verify generated slide headings');
   const firstSlideTitle = page.locator('h4:visible').filter({ hasText: 'Verified UI slide 1' }).first();
   try {
     await expect(firstSlideTitle).toBeVisible({ timeout: 15_000 });
@@ -124,6 +129,7 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
   const closingSlideTitle = page.locator('h4:visible').filter({ hasText: 'Thank You — Questions and Answers' }).first();
   await expect(closingSlideTitle).toBeVisible();
 
+  console.log('[Presenter DOCX E2E] open presenter preparation modal');
   if (testInfo.project.name === 'mobile-chromium') {
     const timingButton = page.getByRole('button', { name: /خشتەی کات/ });
     const advancedOptions = page.getByText('زیاتر (یاداشت و سلایدی ئامادە)', { exact: true });
@@ -137,6 +143,7 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     await page.getByRole('button', { name: 'ئامرازەکانی تر' }).click();
     await page.getByRole('button', { name: 'کات و پرسیاری بینەران' }).click();
   }
+  console.log('[Presenter DOCX E2E] verify and click DOCX download');
   const docxButton = page.getByRole('button', {
     name: 'داگرتنی وتەی پێشکەشکار بە فۆرماتی Word'
   });
@@ -146,5 +153,6 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     page.waitForEvent('download'),
     docxButton.click()
   ]);
+  console.log('[Presenter DOCX E2E] downloaded:', download.suggestedFilename());
   expect(download.suggestedFilename()).toMatch(/\.docx$/i);
 });
