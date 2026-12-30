@@ -343,16 +343,6 @@ aiRouter.post('/generate-presentation', async (req: Request, res: Response) => {
       });
     }
 
-    const quotaCheck = await enforceAndConsumeGenerationQuota(req);
-    if (!quotaCheck.allowed) {
-      return res.status(429).json({
-        error: 'سنووری ڕۆژانەی دروستکردنی پێشکەشکردن تەواو بووە.',
-        code: 'DAILY_QUOTA_EXCEEDED',
-        quota: quotaCheck.quota
-      });
-    }
-    quotaConsumed = true;
-
     const level = sanitizeAcademicLevel(req.body?.academicLevel);
     const count = sanitizeSlideCount(req.body?.slideCount);
 
@@ -371,6 +361,18 @@ aiRouter.post('/generate-presentation', async (req: Request, res: Response) => {
       }
       providedSources.push(guardedSource.text);
     }
+
+    // Reserve the generation quota only after all cheap input/source validation
+    // has succeeded. A malformed or injection-blocked source must not consume quota.
+    const quotaCheck = await enforceAndConsumeGenerationQuota(req);
+    if (!quotaCheck.allowed) {
+      return res.status(429).json({
+        error: 'سنووری ڕۆژانەی دروستکردنی پێشکەشکردن تەواو بووە.',
+        code: 'DAILY_QUOTA_EXCEEDED',
+        quota: quotaCheck.quota
+      });
+    }
+    quotaConsumed = true;
 
     const levelGuidance: Record<ValidAcademicLevel, string> = {
       qutabxana: 'ئاستی قوتابخانە: زمانی کوردیی سۆرانیی ڕوون، سادە و فێرکاری. خاڵەکان کورت و پڕمانا بن و وتەی پێشکەشکار وەکوو ڕوونکردنەوەی مامۆستایەکی دڵسۆز بێت بۆ قوتابییان.',
