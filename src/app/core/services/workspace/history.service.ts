@@ -180,6 +180,7 @@ export class HistoryService {
     const hasInFlightSave = this.inFlightCloudSaves.has(key);
     if (this.lastSavedCloudFingerprints.get(key) === fingerprint && !hasInFlightSave) {
       this.queuedCloudFingerprints.delete(key);
+      this.cloudSyncState.set('synced');
       return;
     }
     if (this.queuedCloudFingerprints.get(key) === fingerprint) return;
