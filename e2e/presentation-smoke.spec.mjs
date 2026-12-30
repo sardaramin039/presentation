@@ -132,15 +132,14 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
   console.log('[Presenter DOCX E2E] open presenter preparation modal');
   if (testInfo.project.name === 'mobile-chromium') {
     const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
-    const creationButton = mobileNavigation.getByRole('button', { name: 'دروستکردن', exact: true });
+    const designButton = mobileNavigation.getByRole('button', { name: 'دیزاین', exact: true });
+    // Speaker preparation and the timing action live in designStudioContent,
+    // not in the mobile creation drawer. Open the correct drawer explicitly.
+    await designButton.click();
     const advancedOptions = page.getByText('زیاتر (یاداشت و سلایدی ئامادە)', { exact: true });
-    // The controls drawer is translated off-screen after generation. isVisible()
-    // alone can report the summary as visible even though it is not actionable.
-    // Open the drawer explicitly before interacting with its advanced options.
-    await creationButton.click();
     await expect(advancedOptions).toBeVisible();
     await advancedOptions.click();
-    console.log('[Presenter DOCX E2E] mobile advanced options expanded');
+    console.log('[Presenter DOCX E2E] mobile design advanced options expanded');
     const timingButton = page.getByRole('button', { name: /خشتەی کات/ });
     await expect(timingButton).toBeVisible();
     await timingButton.click();
