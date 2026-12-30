@@ -21,7 +21,16 @@ interface ParagraphOptions {
 }
 
 function cleanXmlText(value: string): string {
-  return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  let clean = '';
+  for (const character of value) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    const isDisallowedControl = codePoint < 0x20 &&
+      codePoint !== 0x09 &&
+      codePoint !== 0x0a &&
+      codePoint !== 0x0d;
+    if (!isDisallowedControl) clean += character;
+  }
+  return clean;
 }
 
 function escapeXml(value: string): string {
