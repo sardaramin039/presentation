@@ -50,7 +50,7 @@ function isRtl(value: string): boolean {
 }
 
 function isStrongLtrCharacter(value: string): boolean {
-  return /[A-Za-z0-9\\u00c0-\\u02af\\u1e00-\\u1eff]/.test(value);
+  return /[A-Za-z0-9À-ʯḀ-ỿ]/.test(value);
 }
 
 /**
