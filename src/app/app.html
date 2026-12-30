@@ -1,9 +1,9 @@
-<div class="min-h-screen w-full bg-slate-950 text-slate-100 font-sans" [dir]="isRtl() ? 'rtl' : 'ltr'">
+<div class="presentation-app-shell min-h-screen w-full bg-slate-950 text-slate-100 font-sans" [dir]="isRtl() ? 'rtl' : 'ltr'">
 @if (currentView() === 'dashboard') {
   <app-mam-library-dashboard
     (openEditor)="onOpenEditor($event)" />
 } @else {
-  <div class="app-workspace-shell flex flex-col h-dvh w-full overflow-hidden bg-slate-950 text-slate-100 font-sans">
+  <div class="app-workspace-shell workspace-shell flex flex-col h-dvh w-full overflow-hidden bg-slate-950 text-slate-100 font-sans">
 
     <!-- Top Header -->
     <app-header-toolbar
@@ -17,7 +17,7 @@
       (navigateToDashboard)="navigateToDashboard()" />
 
     @if (authService.currentUser() && historyService.cloudSyncState() !== 'idle') {
-      <div class="px-3 sm:px-4 py-1.5 text-[11px] border-b border-slate-800/70 shrink-0"
+      <div class="workspace-sync-banner px-3 sm:px-4 py-1.5 text-[11px] border-b border-slate-800/70 shrink-0"
         [class.text-slate-400]="historyService.cloudSyncState() === 'pending'"
         [class.text-emerald-300]="historyService.cloudSyncState() === 'synced'"
         [class.text-amber-300]="historyService.cloudSyncState() === 'error'"
@@ -31,7 +31,7 @@
     }
 
     @if (errorMessage()) {
-      <div class="bg-rose-950/95 border-b border-rose-700/60 px-3 sm:px-4 py-2 text-xs text-rose-100 flex items-start justify-between gap-2 shrink-0 z-20">
+      <div class="workspace-error-banner bg-rose-950/95 border-b border-rose-700/60 px-3 sm:px-4 py-2 text-xs text-rose-100 flex items-start justify-between gap-2 shrink-0 z-20">
         <div class="flex items-start gap-2 min-w-0">
           <mat-icon class="text-sm text-rose-400 shrink-0 mt-0.5">error_outline</mat-icon>
           <span class="leading-relaxed break-words">{{ errorMessage() }}</span>
@@ -48,13 +48,13 @@
         <div
           (click)="closeMobileControls()"
           aria-hidden="true"
-          class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-xs lg:hidden"></div>
+          class="mobile-drawer-backdrop fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-xs lg:hidden"></div>
       }
 
-      <!-- Left Sidebar (Create with Gemini / Mobile Drawer) -->
+      <!-- Creation controls: single guided workflow on desktop and mobile -->
       <aside
         aria-label="دروستکردنی پرێزێنتەیشن و دیزاین"
-        class="fixed inset-y-0 start-0 z-50 w-80 sm:w-88 lg:w-72 max-w-[88vw] h-full shrink-0 bg-slate-950 border-e border-slate-800/80 transition-transform duration-300 ease-in-out flex flex-col lg:static lg:translate-x-0"
+        class="creation-sidebar fixed inset-y-0 start-0 z-50 w-80 sm:w-88 lg:w-72 max-w-[88vw] h-full shrink-0 bg-slate-950 border-e border-slate-800/80 transition-transform duration-300 ease-in-out flex flex-col lg:static lg:translate-x-0"
         [class.max-lg:translate-x-0]="isMobileControlsOpen()"
         [class.max-lg:translate-x-full]="!isMobileControlsOpen() && isRtl()"
         [class.max-lg:-translate-x-full]="!isMobileControlsOpen() && !isRtl()">
@@ -115,16 +115,16 @@
         </div>
       </aside>
 
-      <!-- Desktop Workspace -->
-      <main class="hidden lg:flex flex-1 overflow-hidden">
-        <app-slide-thumbnails class="w-56 shrink-0 h-full border-e border-slate-800/80 overflow-y-auto" />
+      <!-- Main editor workspace -->
+      <main class="workspace-desktop hidden lg:flex flex-1 overflow-hidden">
+        <app-slide-thumbnails class="workspace-thumbnails w-56 shrink-0 h-full border-e border-slate-800/80 overflow-y-auto" />
 
-        <section class="flex-1 flex flex-col overflow-hidden bg-slate-900">
+        <section class="workspace-stage flex-1 flex flex-col overflow-hidden bg-slate-900">
           <app-slide-canvas class="flex-1 overflow-auto" />
         </section>
 
         @if (activeRightTab() === 'design') {
-          <aside class="w-80 border-s border-slate-800/80 overflow-y-auto bg-slate-950 shrink-0 p-4 flex flex-col gap-5">
+          <aside class="settings-sidebar w-80 border-s border-slate-800/80 overflow-y-auto bg-slate-950 shrink-0 p-4 flex flex-col gap-5">
             <ng-container *ngTemplateOutlet="designStudioContent" />
           </aside>
         }
@@ -318,7 +318,7 @@
         </ng-template>
 
         @if (activeRightTab() === 'review') {
-          <aside class="w-80 border-s border-slate-800/80 overflow-y-auto bg-slate-950 shrink-0 p-3">
+          <aside class="settings-sidebar w-80 border-s border-slate-800/80 overflow-y-auto bg-slate-950 shrink-0 p-3">
             <app-academic-review-panel />
           </aside>
         }
@@ -331,20 +331,20 @@
       </main>
 
       <!-- Mobile & Tablet View (< lg) -->
-      <main class="flex flex-col lg:hidden flex-1 overflow-hidden relative pb-16">
+      <main class="workspace-mobile flex flex-col lg:hidden flex-1 overflow-hidden relative pb-16">
         @if (activeMobileView() === 'canvas') {
           <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
-            <section class="flex-1 min-h-0 overflow-y-auto overscroll-contain bg-slate-900 flex flex-col">
+            <section class="workspace-mobile-stage flex-1 min-h-0 overflow-y-auto overscroll-contain bg-slate-900 flex flex-col">
               <app-slide-canvas class="w-full block" />
             </section>
-            <div class="border-t border-slate-800/80 bg-slate-950 shrink-0">
+            <div class="workspace-mobile-thumbnails border-t border-slate-800/80 bg-slate-950 shrink-0">
               <app-slide-thumbnails class="w-full block" />
             </div>
           </div>
         }
 
         @if (activeMobileView() === 'panels') {
-          <div class="flex-1 flex flex-col overflow-hidden bg-slate-950">
+          <div class="workspace-mobile-panels flex-1 flex flex-col overflow-hidden bg-slate-950">
             <div class="grid grid-cols-2 gap-1 p-2 border-b border-slate-800/80 shrink-0">
               <button type="button"
                 (click)="toggleRightTab('research')"
@@ -371,7 +371,7 @@
         }
 
         <!-- Clean Mobile Bottom Nav -->
-        <nav aria-label="Mobile Navigation" class="fixed bottom-0 left-0 right-0 h-16 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 z-40 px-2 flex items-center justify-around gap-1 pb-safe">
+        <nav aria-label="Mobile Navigation" class="mobile-bottom-nav fixed bottom-0 left-0 right-0 h-16 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 z-40 px-2 flex items-center justify-around gap-1 pb-safe">
           <button
             type="button"
             (click)="selectMobileView('canvas')"
