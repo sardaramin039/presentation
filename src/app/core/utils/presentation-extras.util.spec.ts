@@ -23,6 +23,12 @@ describe('presentation-extras.util', () => {
     expect(isSafeMediaUrl('vbscript:msgbox(1)')).toBe(false);
     expect(isSafeMediaUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
     expect(isSafeMediaUrl('https://picsum.photos/800/600')).toBe(false);
+    expect(isSafeMediaUrl('http://example.org/chart.png')).toBe(false);
+    expect(isSafeMediaUrl('//third-party.example/tracker.png')).toBe(false);
+    expect(isSafeMediaUrl('///third-party.example/tracker.png')).toBe(false);
+    expect(isSafeMediaUrl('/\\\\third-party.example/tracker.png')).toBe(false);
+    expect(isSafeMediaUrl('/assets/chart.png')).toBe(true);
+    expect(isSafeMediaUrl('https://user:password@example.org/chart.png')).toBe(false);
     expect(isSafeMediaUrl('')).toBe(false);
     expect(isSafeMediaUrl(null)).toBe(false);
   });
