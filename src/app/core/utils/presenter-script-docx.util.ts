@@ -110,7 +110,8 @@ function buildDocumentXml(presentation: Presentation): string {
       ? slide.slideNumber
       : index + 1;
     const title = slide.title?.trim() || `سلایدی ${slideNumber}`;
-    const notes = typeof slide.speakerNotes === 'string' ? slide.speakerNotes.trim() : '';
+    // Preserve the stored narration text; trim only to decide whether it is empty.
+    const notes = typeof slide.speakerNotes === 'string' ? slide.speakerNotes : '';
 
     parts.push(paragraph(`سلایدی ${slideNumber}`, {
       style: 'Heading1',
@@ -148,7 +149,7 @@ function buildDocumentXml(presentation: Presentation): string {
       spacingAfter: 120
     }));
 
-    if (notes) {
+    if (notes.trim()) {
       parts.push(textBlock(notes));
     } else {
       parts.push(paragraph(
