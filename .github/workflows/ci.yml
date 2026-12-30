@@ -67,11 +67,16 @@ jobs:
       - name: Install locked application dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Install pinned verification tools without changing package manifests
-        run: npm install --no-save --package-lock=false firebase-tools@16.0.1 @playwright/test@1.66.1
+      - name: Install pinned verification tools outside the application dependency tree
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-tools"
+          npm install --prefix "$RUNNER_TEMP/e2e-tools" --no-audit --no-fund --no-save firebase-tools@16.0.1 @playwright/test@1.66.1
+          mkdir -p node_modules/@playwright
+          ln -s "$RUNNER_TEMP/e2e-tools/node_modules/@playwright/test" node_modules/@playwright/test
+          echo "$RUNNER_TEMP/e2e-tools/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Install Chromium and its system dependencies
-        run: npx playwright install --with-deps chromium
+        run: playwright install --with-deps chromium
 
       - name: Replace browser test config with an isolated demo Firebase project
         run: |
@@ -102,7 +107,7 @@ jobs:
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
         run: |
-          ./node_modules/.bin/firebase --config firebase.emulator.json emulators:exec \
+          firebase --config firebase.emulator.json emulators:exec \
             --project demo-presentation \
             --only auth,firestore \
-            "node scripts/firebase-emulator-smoke.mjs && npm run build -- --configuration production && npx playwright test --config=playwright.config.mjs"
+            "node scripts/firebase-emulator-smoke.mjs && npm run build -- --configuration production && playwright test --config=playwright.config.mjs"
