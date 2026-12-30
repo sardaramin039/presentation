@@ -4,7 +4,7 @@ import {
   validateGeneratedPresentationOutput
 } from './presentation-output-validation.util';
 
-function makeSlide(slideNumber: number, title = `Slide ${slideNumber}`): Record<string, unknown> {
+function makeSlide(slideNumber: number, title = 'Slide ' + slideNumber): Record<string, unknown> {
   return {
     slideNumber,
     title,
@@ -22,7 +22,7 @@ function makePresentation() {
 }
 
 describe('generated presentation output validation', () => {
-  it('accepts exact slide counts and retains only source strings provided by the user', () => {
+  it('accepts exact slide counts and retains canonical user-supplied source records', () => {
     const result = validateGeneratedPresentationOutput(
       makePresentation(),
       2,
@@ -68,5 +68,28 @@ describe('generated presentation output validation', () => {
     payload.slides[0]['visualLayout'] = 'unknown-layout';
     expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/شێوازی دیزاین/);
   });
-});
 
+  it('drops untrusted model-only fields and limits oversized text', () => {
+    const payload = makePresentation();
+    payload.slides[0]['systemPrompt'] = 'leak';
+    payload.slides[0]['points'] = ['پ'.repeat(900), 'خاڵی دووەم'];
+
+    const result = validateGeneratedPresentationOutput(payload, 2);
+    const slide = result.slides[0];
+    expect(slide['systemPrompt']).toBeUndefined();
+    expect((slide['points'] as string[])[0]).toHaveLength(500);
+  });
+
+  it('rejects malformed comparison-table cells and oversized statistics arrays', () => {
+    const payload = makePresentation();
+    payload.slides[0]['comparisonTable'] = { headers: ['A', 'B'], rows: [['one']] };
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/خشتەی بەراورد/);
+
+    const secondPayload = makePresentation();
+    secondPayload.slides[0]['dataStats'] = Array.from({ length: 9 }, (_, index) => ({
+      label: 'Metric ' + index,
+      value: String(index)
+    }));
+    expect(() => validateGeneratedPresentationOutput(secondPayload, 2)).toThrow(/داتاکانی سلاید/);
+  });
+});
