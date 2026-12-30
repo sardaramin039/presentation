@@ -27,12 +27,18 @@ These are conservative application-level request budgets. They are not a claim a
 ## Regression coverage added
 
 - A Firestore REST adapter test simulates transactions, compare-and-set conflicts, concurrent quota reservations, and persistent rate counters.
-- Existing security integration coverage now checks the daily presentation cap, refunds, shared per-minute limits across endpoints, weighted image calls, and the daily AI-operation budget.
+- Existing security integration coverage checks the daily presentation cap, refunds, shared per-minute limits across endpoints, weighted image calls, and the daily AI-operation budget.
 - The authentication middleware checks that an authenticated quota read preserves the verified UID while an anonymous read remains read-only.
 
 ## Verification status
 
-The changed TypeScript files passed TypeScript transpilation/parsing. The focused TypeScript check also passed after enforcing the production-only metadata-identity path and whitelisting supported AI write routes. The quota store, auth middleware, and AI route files also passed a focused strict TypeScript check using local type declarations for unavailable dependencies. A Node runtime harness passed daily-cap, weighted-rate, daily-budget, and auth-middleware assertions. A Firestore REST transaction simulator passed five concurrent reservations capped at five, plus weighted rate-limit assertions.
+The initial implementation also passed focused TypeScript checks and local runtime/transaction simulations. The current branch has subsequently passed the repository's full GitHub Actions CI run: `npm ci --no-audit --no-fund`, `npm run lint`, all 269 Vitest tests across 69 test files, and the Angular production build.
 
-The repository's complete Vitest suite, Angular lint, production build, and a live Firestore/Cloud Run IAM test have **not** been run. `npm ci` timed out in this environment before dependencies were installed, so these checks must run in GitHub Actions after the repository is added to the connected GitHub App installation.
+This CI result verifies build and automated tests only. It does **not** verify that the deployed Cloud Run service identity can obtain metadata credentials or that it has the required Firestore IAM permissions. A live Firestore/Cloud Run IAM test and production multi-instance behavior remain release gates.
 
+## Remaining verification
+
+- Verify the deployed service identity and least-privilege Firestore IAM permissions.
+- Run integration tests against a Firestore emulator or isolated test database, including transaction contention and multiple server instances.
+- Confirm proxy identity behavior for anonymous quota reads in the actual hosting environment before enabling any trusted proxy configuration.
+- Add provider token/cost attribution if request-weight budgets are insufficient for the intended billing model.
