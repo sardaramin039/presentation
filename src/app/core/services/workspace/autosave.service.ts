@@ -1,6 +1,7 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { AutosaveState, ExportTheme, Presentation, SlideTheme, TransitionStyle } from '../../models/presentation.model';
 import { STORAGE_KEYS } from '../../constants/app.constants';
+import { MAX_PRESENTATION_SLIDES } from '../../utils/cloud-persistence-limits.util';
 
 @Injectable({
   providedIn: 'root'
@@ -36,6 +37,11 @@ export class AutosaveService implements OnDestroy {
     userId?: string | null
   ): string {
     if (typeof window === 'undefined') return '';
+    if (
+      !Array.isArray(presentation?.slides) ||
+      presentation.slides.length < 1 ||
+      presentation.slides.length > MAX_PRESENTATION_SLIDES
+    ) return '';
     try {
       const state: AutosaveState = {
         presentation,
@@ -79,7 +85,8 @@ export class AutosaveService implements OnDestroy {
           Boolean(candidate.presentation) &&
           typeof candidate.presentation?.id === 'string' &&
           Array.isArray(candidate.presentation?.slides) &&
-          candidate.presentation.slides.length <= 30;
+          candidate.presentation.slides.length >= 1 &&
+          candidate.presentation.slides.length <= MAX_PRESENTATION_SLIDES;
         if (!validPresentation || !validTheme || !validExportTheme || !validTransition) return null;
 
         const savedAt = typeof candidate.savedAt === 'string' && Number.isFinite(Date.parse(candidate.savedAt))
