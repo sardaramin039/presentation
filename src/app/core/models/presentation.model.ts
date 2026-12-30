@@ -55,6 +55,8 @@ export interface Presentation {
   executiveSummary?: string;
   /** Last local/cloud mutation timestamp used to resolve cross-device sync conflicts. */
   updatedAt?: string;
+  slideTheme?: SlideTheme;
+  exportTheme?: ExportTheme;
   transitionStyle?: TransitionStyle;
   annotations?: Record<number, string>;
   verifiedReferences?: string[];
