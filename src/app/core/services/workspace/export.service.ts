@@ -23,6 +23,38 @@ import {
   sanitizeExportFilename
 } from '../../utils/presentation-extras.util';
 
+/**
+ * Download openly licensed Commons thumbnails before export so the PPTX/PDF
+ * contains the actual image bytes instead of a remote URL placeholder.
+ * Live presentation state is never mutated. Failed downloads do not abort export.
+ */
+async function embedLicensedImagesForExport(presentation: Presentation): Promise<Presentation> {
+  const slides = await Promise.all((presentation.slides || []).map(async slide => {
+    if (slide.aiImage) return slide;
+    const imageUrl = slide.visualData?.image?.url || slide.imageUrl;
+    if (!imageUrl) return slide;
+    try {
+      const url = new URL(imageUrl);
+      if (url.protocol !== 'https:' || url.hostname !== 'upload.wikimedia.org') return slide;
+      const response = await fetch(url.toString(), { mode: 'cors', credentials: 'omit' });
+      if (!response.ok) return slide;
+      const mime = response.headers.get('content-type')?.split(';')[0].trim() || '';
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return slide;
+      const buffer = await response.arrayBuffer();
+      if (buffer.byteLength === 0 || buffer.byteLength > 3 * 1024 * 1024) return slide;
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      }
+      return { ...slide, aiImage: `data:${mime};base64,${btoa(binary)}` };
+    } catch {
+      return slide;
+    }
+  }));
+  return { ...presentation, slides };
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -52,7 +84,8 @@ export class ExportService {
     this.isExporting.set(true);
     try {
       // ١. دروستکردنی مۆدێلی شیاوی دەستکاریکردن بۆ سلایدەکان
-      const pptxObjectModel = this.pptxModelService.buildEditableModel(presentation, {
+      const presentationForExport = await embedLicensedImagesForExport(presentation);
+      const pptxObjectModel = this.pptxModelService.buildEditableModel(presentationForExport, {
         exportTheme,
         summary,
         getKurdishLevelName,
@@ -94,7 +127,8 @@ export class ExportService {
     this.isExporting.set(true);
     try {
       // ١. دروستکردنی مۆدێلی ستانداردی سلایدەکان
-      const pptxObjectModel = this.pptxModelService.buildEditableModel(presentation, {
+      const presentationForExport = await embedLicensedImagesForExport(presentation);
+      const pptxObjectModel = this.pptxModelService.buildEditableModel(presentationForExport, {
         exportTheme,
         summary,
         getKurdishLevelName,
@@ -316,7 +350,8 @@ export async function generatePPTXFile(
   const modelService = new EditablePptxObjectModelService();
   const fidelityService = new PptxExportFidelityService();
 
-  const model = modelService.buildEditableModel(currentPresentation, {
+  const presentationForExport = await embedLicensedImagesForExport(currentPresentation);
+  const model = modelService.buildEditableModel(presentationForExport, {
     exportTheme,
     summary: executiveSummary,
     getKurdishLevelName
@@ -339,7 +374,8 @@ export async function generatePDFFile(
   const fidelityService = new PptxExportFidelityService();
   const pdfService = new PdfExportService();
 
-  const model = modelService.buildEditableModel(currentPresentation, {
+  const presentationForExport = await embedLicensedImagesForExport(currentPresentation);
+  const model = modelService.buildEditableModel(presentationForExport, {
     exportTheme,
     summary: executiveSummary,
     getKurdishLevelName
