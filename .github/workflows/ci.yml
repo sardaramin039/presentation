@@ -118,3 +118,15 @@ jobs:
             --project demo-presentation \
             --only auth,firestore \
             "node scripts/firebase-emulator-smoke.mjs && npm run build -- --configuration production && playwright test --config=playwright.config.mjs"
+
+      - name: Upload Playwright diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-diagnostics-${{ github.run_id }}
+          path: |
+            test-results/
+            playwright-report/
+            firestore-debug.log
+          if-no-files-found: ignore
+          retention-days: 3
