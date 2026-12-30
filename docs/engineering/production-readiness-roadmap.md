@@ -27,9 +27,9 @@ Nine phases are a planning estimate, not a promise that the application will be 
 
 ## Latest verified CI status — 2026-12-30
 
-Validated code head: `739cb3442e4b95a129f137853dd5a8dcb823f06c`.
+Validated code head: `d30509a04475135e861a5223dc8be4f43c0b8f63`.
 
-GitHub Actions run `52759404109` completed successfully:
+GitHub Actions run `52759751073` completed successfully (run #263, pull-request event; started 13:27:44 UTC and completed 13:29:12 UTC):
 - `npm ci --no-audit --no-fund`: passed.
 - `npm run lint`: passed.
 - Vitest: **75 test files passed; 311 tests passed**.
