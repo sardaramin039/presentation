@@ -87,6 +87,13 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly historyService = inject(HistoryService);
   readonly autosaveService = inject(AutosaveService);
 
+  private lastHistoryOwnerUid: string | null | undefined = undefined;
+  private readonly userScopedHistoryEffect = effect(() => {
+    const loading = this.authService.isLoading();
+    const user = this.authService.currentUser();
+    if (!loading) this.loadUserDataAndHistory(user?.uid ?? null);
+  });
+
   // View Navigation: Opens directly into the clean Presentation Studio
   readonly currentView = signal<'dashboard' | 'editor'>('editor');
   readonly activeMobileView = signal<'canvas' | 'panels'>('canvas');
@@ -159,7 +166,6 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly isPremiumUser = computed<boolean>(() => this.authService.quotaStatus().isPremiumUser);
 
   ngOnInit(): void {
-    this.loadUserDataAndHistory();
     void this.authService.refreshQuotaFromServer();
     this.autosaveService.startAutoSave(() => this.autoSaveDraft());
   }
@@ -602,12 +608,19 @@ export class AppComponent implements OnInit, OnDestroy {
     this.showToast('بە سەرکەوتوویی کۆپی کرا');
   }
 
-  private loadUserDataAndHistory(): void {
-    const user = this.authService.currentUser();
-    const hist = this.historyService.loadHistory(user?.uid);
+  private loadUserDataAndHistory(userId: string | null): void {
+    if (this.lastHistoryOwnerUid === userId) return;
+    this.lastHistoryOwnerUid = userId;
+
+    // Clear the previous account's active presentation before loading the new
+    // account's history. Never leave one user's draft visible after an account switch.
+    this.presentationService.setPresentation(null);
+    this.executiveSummary.set('');
+
+    const hist = this.historyService.loadHistory(userId);
     this.history.set(hist);
 
-    if (hist.length > 0 && !this.presentationService.currentPresentation()) {
+    if (hist.length > 0) {
       this.presentationService.setPresentation(hist[0]);
       this.executiveSummary.set(this.presentationService.getAssociatedSummary(hist[0].id));
     }
