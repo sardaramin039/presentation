@@ -3,7 +3,7 @@ import { Presentation, Slide } from '../models/presentation.model';
 const WORD_DOCUMENT_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const encoder = new TextEncoder();
-const RTL_CHARACTERS = /[\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufeff]/;
+const RTL_CHARACTERS = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/;
 
 interface ZipEntry {
   name: string;
@@ -21,7 +21,7 @@ interface ParagraphOptions {
 }
 
 function cleanXmlText(value: string): string {
-  return value.replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f]/g, '');
+  return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
 }
 
 function escapeXml(value: string): string {
@@ -57,7 +57,7 @@ function paragraph(text: string, options: ParagraphOptions = {}): string {
 }
 
 function textBlock(value: string, fontSize = 24): string {
-  return value.split(/\\r\\n|\\r|\\n/).map(line =>
+  return value.split(/\r\n|\r|\n/).map(line =>
     paragraph(line, { fontSize, spacingAfter: line.trim() ? 150 : 80 })
   ).join('');
 }
