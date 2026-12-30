@@ -80,6 +80,16 @@ describe('generated presentation output validation', () => {
     expect((slide['points'] as string[])[0]).toHaveLength(500);
   });
 
+  it('rejects percentage claims when the request contains no verified numeric dataset', () => {
+    const payload = makePresentation();
+    payload.slides[0]['points'] = ['٨٧٪ لە خوێندکاران سەرکەوتوون', 'دووەم خاڵی زانستی'];
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/ڕێژەی سەدی/);
+
+    const yearOnlyPayload = makePresentation();
+    yearOnlyPayload.slides[0]['points'] = ['توێژینەوەکە لە ساڵی ٢٠٢٤ ئەنجام دراوە', 'دووەم خاڵی زانستی'];
+    expect(validateGeneratedPresentationOutput(yearOnlyPayload, 2).slides).toHaveLength(2);
+  });
+
   it('rejects malformed comparison tables and strips unsupported generated statistics', () => {
     const payload = makePresentation();
     payload.slides[0]['comparisonTable'] = { headers: ['A', 'B'], rows: [['one']] };
