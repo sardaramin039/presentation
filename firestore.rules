@@ -70,6 +70,15 @@ service cloud.firestore {
         && (!('verifiedReferences' in data) || (data.verifiedReferences is list && data.verifiedReferences.size() <= 50));
     }
 
+    function isValidPresentationDeletion(data, userId, presentationId) {
+      return data.keys().hasAll(['id', 'userId', 'deletedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'deletedAt'])
+        && data.id == presentationId
+        && data.userId == userId
+        && data.deletedAt is string
+        && data.deletedAt.size() <= 64;
+    }
+
     function isValidUserPresentation(data) {
       return data.keys().hasAll(['id', 'title', 'topic', 'academicLevel', 'createdAt', 'slides'])
         && data.keys().hasOnly([
@@ -193,6 +202,15 @@ service cloud.firestore {
                       && isValidUserPresentation(incoming())
                       && incoming().id == existing().id
                       && incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId) && isValidId(presentationId);
+      }
+
+      // Deletion tombstones prevent stale local presentation history from reappearing on other devices.
+      match /presentationDeletions/{presentationId} {
+        allow get, list: if isOwner(userId) && isValidId(presentationId);
+        allow create, update: if isOwner(userId)
+                              && isValidId(presentationId)
+                              && isValidPresentationDeletion(incoming(), userId, presentationId);
         allow delete: if isOwner(userId) && isValidId(presentationId);
       }
 
