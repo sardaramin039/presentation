@@ -1,0 +1,52 @@
+name: Quality Check (Angular)
+
+on:
+  push:
+    branches:
+      - main
+      - 'hardening/**'
+      - 'codex/**'
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: ESLint, TypeScript, and Angular production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: TypeScript type check
+        shell: bash
+        run: |
+          if [ -f tsconfig.app.json ]; then
+            npx tsc -p tsconfig.app.json --noEmit
+          else
+            npx tsc --noEmit
+          fi
+
+      - name: Build Angular app
+        run: npm run build -- --configuration production
