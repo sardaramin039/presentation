@@ -49,6 +49,39 @@ describe('PresentationService', () => {
     expect(service.slides().length).toBe(initialCount + 1);
   });
 
+  it('enforces the 60-slide ceiling across manual slide additions and generated utility slides', () => {
+    const fullDeck = makePresentation(60);
+    service.setPresentation(fullDeck);
+
+    expect(service.canAddSlide()).toBe(false);
+    service.addSlide();
+    expect(service.totalSlidesCount()).toBe(60);
+    expect(service.duplicateSlide(0)).toBe(false);
+
+    service.addClosingQaSlide();
+    expect(service.totalSlidesCount()).toBe(60);
+
+    service.addTimingScheduleSlide();
+    expect(service.totalSlidesCount()).toBe(60);
+
+    const qaBundle = {
+      presentationId: fullDeck.id,
+      generatedAt: new Date().toISOString(),
+      preparationAdvice: 'پشت بە داتای سەرچاوەکان ببەستە.',
+      questions: [{
+        id: 'q1',
+        question: 'پرسیاری تاقیکردنەوە؟',
+        category: 'شیکاری' as const,
+        intent: 'هەڵسەنگاندن',
+        scientificAnswer: 'وەڵامی تاقیکردنەوەی زانستی.',
+        evidenceTip: '',
+        relatedSlideNumber: 1
+      }]
+    };
+    expect(service.addAudienceQaSlide(qaBundle)).toBe(false);
+    expect(service.totalSlidesCount()).toBe(60);
+  });
+
   it('should handle empty slide arrays safely in setActiveSlide, nextSlide, and prevSlide', () => {
     service.setPresentation(null);
     service.setActiveSlide(5);
