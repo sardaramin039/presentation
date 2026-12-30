@@ -1,5 +1,4 @@
-import { Injectable, inject } from '@angular/core';
-import { AuthService } from './auth.service';
+import { Injectable } from '@angular/core';
 import pptxgen from 'pptxgenjs';
 import { AudienceQaBundle, Presentation, PresentationTimingSchedule, Slide, ExportTheme } from '../../models/presentation.model';
 import { SlideDesignSpec } from '../../models/slide-design.model';
@@ -66,7 +65,6 @@ export interface EditablePresentationModel {
   providedIn: 'root'
 })
 export class EditablePptxObjectModelService {
-  private readonly authService = inject(AuthService);
   private readonly themePalettes: Record<string, { bg: string; slideBg: string; titleText: string; headText: string; bodyText: string; accent: string; font: string }> = {
     professional: {
       bg: '1E293B',
@@ -109,18 +107,19 @@ export class EditablePptxObjectModelService {
       getKurdishLevelName?: (level: string) => string;
       timingSchedule?: PresentationTimingSchedule;
       qaBundle?: AudienceQaBundle | null;
+      userId?: string | null;
     }
   ): EditablePresentationModel {
     const themeKey = options?.exportTheme || 'professional';
     const theme = this.themePalettes[themeKey] || this.themePalettes['professional'];
     const getLevelName = options?.getKurdishLevelName || ((lvl: string) => lvl);
     const summary = options?.summary || '';
-    const timingSchedule = options?.timingSchedule || buildPresentationTimingSchedule(presentation, undefined, undefined, this.authService.currentUser()?.uid);
+    const timingSchedule = options?.timingSchedule || buildPresentationTimingSchedule(presentation, undefined, undefined, options?.userId);
     const hasCustomTimingSlide = (presentation.slides || []).some(s => isTimingScheduleSlide(s));
     const hasCustomQaSlide = (presentation.slides || []).some(s => isAudienceQaPredictionSlide(s));
     const resolvedQaBundle = options?.qaBundle !== undefined
       ? options.qaBundle
-      : getCachedAudienceQa(presentation.id, this.authService.currentUser()?.uid);
+      : getCachedAudienceQa(presentation.id, options?.userId);
 
     const slideModels: EditableSlideModel[] = [];
 
