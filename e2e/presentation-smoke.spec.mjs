@@ -112,14 +112,17 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     await mobileNavigation.getByRole('button', { name: 'سلایدەکان', exact: true }).click();
   }
 
-  const firstSlideTitle = page.getByText('Verified UI slide 1', { exact: true }).first();
+  // Desktop sidebar and mobile canvas both retain thumbnail DOM nodes. Select
+  // only visible headings so the hidden desktop copy cannot shadow the mobile one.
+  const firstSlideTitle = page.locator('h4:visible').filter({ hasText: 'Verified UI slide 1' }).first();
   try {
     await expect(firstSlideTitle).toBeVisible({ timeout: 15_000 });
   } catch (error) {
     console.log('Presenter DOCX E2E editor text after generation:', (await page.locator('body').innerText()).slice(0, 5000));
     throw error;
   }
-  await expect(page.getByText('Thank You — Questions and Answers', { exact: true }).first()).toBeVisible();
+  const closingSlideTitle = page.locator('h4:visible').filter({ hasText: 'Thank You — Questions and Answers' }).first();
+  await expect(closingSlideTitle).toBeVisible();
 
   if (testInfo.project.name === 'mobile-chromium') {
     const timingButton = page.getByRole('button', { name: /خشتەی کات/ });
