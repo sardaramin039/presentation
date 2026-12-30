@@ -1,9 +1,10 @@
-import { Component, ChangeDetectionStrategy, inject, signal, computed, output, OnDestroy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, inject, signal, computed, output, OnDestroy, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { PresentationService } from '../../core/services/presentation/presentation.service';
 import { ProjectWorkspaceService } from '../../core/services/workspace/project-workspace.service';
 import { HistoryService } from '../../core/services/workspace/history.service';
+import { AuthService } from '../../core/services/workspace/auth.service';
 import { APA7Formatter } from '../../core/formatters/apa7-formatter';
 import { IEEEFormatter } from '../../core/formatters/ieee-formatter';
 import { MLA9Formatter } from '../../core/formatters/mla9-formatter';
@@ -28,6 +29,7 @@ export class MamLibraryDashboardComponent implements OnDestroy {
   readonly presentationService = inject(PresentationService);
   readonly workspaceService = inject(ProjectWorkspaceService);
   private readonly historyService = inject(HistoryService);
+  private readonly authService = inject(AuthService);
 
   private readonly formatters: Record<DashboardCitationStyle, CitationFormatter> = {
     APA7: new APA7Formatter(),
@@ -45,7 +47,13 @@ export class MamLibraryDashboardComponent implements OnDestroy {
   readonly citationStyle = signal<DashboardCitationStyle>('APA7');
   readonly copiedCitation = signal<boolean>(false);
   readonly referenceFeedback = signal<string>('');
-  readonly savedPresentations = signal<Presentation[]>(this.historyService.loadHistory());
+  readonly savedPresentations = signal<Presentation[]>([]);
+
+  private readonly userHistoryEffect = effect(() => {
+    const loading = this.authService.isLoading();
+    const user = this.authService.currentUser();
+    if (!loading) this.savedPresentations.set(this.historyService.loadHistory(user?.uid));
+  });
 
   private feedbackTimer: ReturnType<typeof setTimeout> | null = null;
   private copyTimer: ReturnType<typeof setTimeout> | null = null;
@@ -132,7 +140,10 @@ export class MamLibraryDashboardComponent implements OnDestroy {
 
   deletePresentation(id: string, event: Event): void {
     event.stopPropagation();
-    this.savedPresentations.set(this.historyService.deleteFromHistory(this.savedPresentations(), id));
+    const user = this.authService.currentUser();
+    this.savedPresentations.set(
+      this.historyService.deleteFromHistory(this.savedPresentations(), id, user?.uid)
+    );
   }
 
   launchStudio(): void {
