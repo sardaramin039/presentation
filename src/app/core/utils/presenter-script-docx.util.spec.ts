@@ -26,6 +26,17 @@ function readStoredZipEntries(zip: Uint8Array): Map<string, string> {
   return entries;
 }
 
+function readDocumentText(documentXml: string): string {
+  return [...documentXml.matchAll(/<w:t xml:space="preserve">([\\s\\S]*?)<\\/w:t>/g)]
+    .map(match => (match[1] || '')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'")
+      .replace(/&amp;/g, '&'))
+    .join('');
+}
+
 function makePresentation(slides: Partial<Presentation['slides'][number]>[]): Presentation {
   return {
     id: 'docx-test',
@@ -65,17 +76,18 @@ describe('presenter script DOCX generator', () => {
     const bytes = buildPresenterScriptDocx(presentation);
     const entries = readStoredZipEntries(bytes);
     const document = entries.get('word/document.xml') || '';
+    const documentText = readDocumentText(document);
 
     expect(bytes[0]).toBe(0x50);
     expect(bytes[1]).toBe(0x4b);
     expect(entries.has('[Content_Types].xml')).toBe(true);
     expect(entries.has('_rels/.rels')).toBe(true);
     expect(entries.has('word/styles.xml')).toBe(true);
-    expect(document).toContain('ناونیشانی سلایدی 1');
-    expect(document).toContain('وتەی یەکەم');
-    expect(document).toContain('ڕوونکردنەوەی دووەم.');
-    expect(document).toContain('Presenter script for slide two.');
-    expect(document).toContain('وتەی کۆتایی.');
+    expect(documentText).toContain('ناونیشانی سلایدی 1');
+    expect(documentText).toContain('وتەی یەکەم');
+    expect(documentText).toContain('ڕوونکردنەوەی دووەم.');
+    expect(documentText).toContain('Presenter script for slide two.');
+    expect(documentText).toContain('وتەی کۆتایی.');
     expect(document.match(/w:type="page"/g)).toHaveLength(3);
   });
 
@@ -98,13 +110,13 @@ describe('presenter script DOCX generator', () => {
     }]);
     const entries = readStoredZipEntries(buildPresenterScriptDocx(presentation));
     const document = entries.get('word/document.xml') || '';
-    const englishRun = document.match(new RegExp(
-      '<w:r><w:rPr>(.*?)</w:rPr><w:t xml:space="preserve">([^<]*English 2026[^<]*)</w:t></w:r>'
-    ));
+    const englishRun = [...document.matchAll(/<w:r>[\\s\\S]*?<\\/w:r>/g)]
+      .map(match => match[0])
+      .find(run => run.includes('English 2026'));
 
     expect(document).toContain('<w:t xml:space="preserve">  دەقی کوردی و </w:t>');
     expect(englishRun).toBeTruthy();
-    expect(englishRun?.[1]).not.toContain('<w:rtl/>');
+    expect(englishRun).not.toContain('<w:rtl/>');
     expect(document).toContain('<w:t xml:space="preserve">کۆتایی  </w:t>');
   });
 
