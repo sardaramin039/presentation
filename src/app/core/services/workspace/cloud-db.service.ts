@@ -153,7 +153,6 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
     throw new Error('FIRESTORE_INVALID_PRESENTATION');
   }
 
-  const path = 'users/' + userId + '/presentations/' + presentation.id;
   try {
     const docRef = doc(firestore, 'users', userId, 'presentations', presentation.id);
     const sanitizedAnnotations = sanitizeAnnotationsForCloud(presentation.annotations);
@@ -194,7 +193,6 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
 /** Loads presentations only from the currently authenticated user's collection. */
 export async function loadPresentationsFromCloud(userId: string): Promise<FirebasePresentation[]> {
   const firestore = getCurrentFirestore(userId, 'presentations');
-  const path = 'users/' + userId + '/presentations';
   try {
     const colRef = collection(firestore, 'users', userId, 'presentations');
     const snap = await getDocs(colRef);
@@ -215,7 +213,6 @@ export async function loadPresentationsFromCloud(userId: string): Promise<Fireba
 export async function deletePresentationFromCloud(userId: string, presentationId: string): Promise<void> {
   const firestore = getCurrentFirestore(userId, 'presentations');
   if (!isSafeDocumentId(presentationId)) throw new Error('FIRESTORE_INVALID_PRESENTATION_ID');
-  const path = 'users/' + userId + '/presentations/' + presentationId;
   try {
     const docRef = doc(firestore, 'users', userId, 'presentations', presentationId);
     await deleteDoc(docRef);
@@ -231,7 +228,6 @@ export async function saveAcademicProjectToCloud(userId: string, project: Academ
   if (!currentUser?.emailVerified) throw new Error('FIRESTORE_VERIFIED_EMAIL_REQUIRED');
   if (!project || !isSafeDocumentId(project.id)) throw new Error('FIRESTORE_INVALID_PROJECT_ID');
 
-  const path = 'users/' + userId + '/academicProjects/' + project.id;
   try {
     // JSON round-tripping removes undefined values and rejects cyclic/non-JSON data.
     const normalizedProject = JSON.parse(JSON.stringify(project)) as Record<string, unknown>;
@@ -247,7 +243,6 @@ export async function saveAcademicProjectToCloud(userId: string, project: Academ
 /** Loads academic projects from the signed-in user's private subcollection. */
 export async function loadAcademicProjectsFromCloud(userId: string): Promise<AcademicProject[]> {
   const firestore = getCurrentFirestore(userId, 'academicProjects');
-  const path = 'users/' + userId + '/academicProjects';
   try {
     const snap = await getDocs(collection(firestore, 'users', userId, 'academicProjects'));
     const projects: AcademicProject[] = [];
@@ -278,7 +273,6 @@ export async function loadAcademicProjectsFromCloud(userId: string): Promise<Aca
 export async function deleteAcademicProjectFromCloud(userId: string, projectId: string): Promise<void> {
   const firestore = getCurrentFirestore(userId, 'academicProjects');
   if (!isSafeDocumentId(projectId)) throw new Error('FIRESTORE_INVALID_PROJECT_ID');
-  const path = 'users/' + userId + '/academicProjects/' + projectId;
   try {
     await deleteDoc(doc(firestore, 'users', userId, 'academicProjects', projectId));
   } catch (error) {
@@ -298,7 +292,6 @@ export async function loadPreferencesFromCloud(userId: string): Promise<UserPref
   const firestore = db || getSafeFirestore();
   if (!firestore || !userId) return null;
   assertUserDocumentAccess(userId);
-  const path = 'users/' + userId + '/preferences/config';
   try {
     const docRef = doc(firestore, 'users', userId, 'preferences', 'config');
     const snap = await getDoc(docRef);
