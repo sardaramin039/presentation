@@ -43,7 +43,7 @@ import { HistoryService } from '../core/services/workspace/history.service';
             <button type="button" (click)="setAcademicLevel('postgrad')"
               class="creation-level-choice" [class.is-active]="academicLevel === 'postgrad'"
               [attr.aria-pressed]="academicLevel === 'postgrad'">
-              <mat-icon>workspace_premium</mat-icon><strong>ماستەر / دکتۆرا</strong><small>شیکاریی قووڵ</small>
+              <mat-icon>workspace_premium</mat-icon><strong>ماستەر/دکتۆرا</strong><small>شیکاریی قووڵ</small>
             </button>
           </div>
         </fieldset>
