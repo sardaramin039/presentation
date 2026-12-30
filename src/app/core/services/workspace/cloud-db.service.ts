@@ -56,6 +56,7 @@ export interface FirebasePresentation {
   topic: string;
   academicLevel: 'qutabxana' | 'bachelor' | 'postgrad';
   createdAt: string;
+  updatedAt?: string;
   slides: Slide[];
   executiveSummary?: string;
   slideTheme?: string;
@@ -169,6 +170,7 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
         ? presentation.academicLevel
         : 'bachelor',
       createdAt: String(presentation.createdAt || new Date().toISOString()).slice(0, 64),
+      updatedAt: String(presentation.updatedAt || new Date().toISOString()).slice(0, 64),
       slides: presentation.slides.slice(0, 30),
       ...(presentation.executiveSummary ? { executiveSummary: String(presentation.executiveSummary).slice(0, 10000) } : {}),
       ...(presentation.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(presentation.slideTheme)
