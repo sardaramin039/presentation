@@ -120,6 +120,23 @@ describe('presenter script DOCX generator', () => {
     expect(document).toContain('<w:t xml:space="preserve">کۆتایی  </w:t>');
   });
 
+  it('includes each slide source and citation beside its presenter narration without duplicates', () => {
+    const presentation = makePresentation([{
+      speakerNotes: 'وتەی پێشکەشکار بۆ سلایدی سەرچاوەکان.',
+      sources: ['DOI: 10.1000/example', 'کتێبی ڕێبازی توێژینەوە'],
+      citations: ['DOI: 10.1000/example', 'Research methods, 2024']
+    }]);
+    const entries = readStoredZipEntries(buildPresenterScriptDocx(presentation));
+    const document = entries.get('word/document.xml') || '';
+    const documentText = readDocumentText(document);
+
+    expect(documentText).toContain('سەرچاوە و ئاماژە زانستییەکان');
+    expect(documentText).toContain('DOI: 10.1000/example');
+    expect(documentText).toContain('کتێبی ڕێبازی توێژینەوە');
+    expect(documentText).toContain('Research methods, 2024');
+    expect(documentText.match(/DOI: 10\\.1000\\/example/g)).toHaveLength(1);
+  });
+
   it('removes XML 1.0-illegal characters without damaging valid Unicode text', () => {
     const presentation = makePresentation([{
       speakerNotes: 'بەڵگە A' + String.fromCharCode(0x01) + 'B' + String.fromCharCode(0xfffe) + ' و 👩‍🔬'
