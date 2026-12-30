@@ -98,9 +98,9 @@ describe('presenter script DOCX generator', () => {
     }]);
     const entries = readStoredZipEntries(buildPresenterScriptDocx(presentation));
     const document = entries.get('word/document.xml') || '';
-    const englishRun = document.match(
-      /<w:r><w:rPr>(.*?)<\\/w:rPr><w:t xml:space="preserve">([^<]*English 2026[^<]*)<\\/w:t><\\/w:r>/
-    );
+    const englishRun = document.match(new RegExp(
+      '<w:r><w:rPr>(.*?)</w:rPr><w:t xml:space="preserve">([^<]*English 2026[^<]*)</w:t></w:r>'
+    ));
 
     expect(document).toContain('<w:t xml:space="preserve">  دەقی کوردی و </w:t>');
     expect(englishRun).toBeTruthy();
@@ -110,15 +110,15 @@ describe('presenter script DOCX generator', () => {
 
   it('removes XML 1.0-illegal characters without damaging valid Unicode text', () => {
     const presentation = makePresentation([{
-      speakerNotes: 'بەڵگە A\\u0001B\\ufffe و 👩‍🔬'
+      speakerNotes: 'بەڵگە A' + String.fromCharCode(0x01) + 'B' + String.fromCharCode(0xfffe) + ' و 👩‍🔬'
     }]);
     const entries = readStoredZipEntries(buildPresenterScriptDocx(presentation));
     const document = entries.get('word/document.xml') || '';
 
     expect(document).toContain('AB');
     expect(document).toContain('👩‍🔬');
-    expect(document).not.toContain('\\u0001');
-    expect(document).not.toContain('\\ufffe');
+    expect(document).not.toContain(String.fromCharCode(0x01));
+    expect(document).not.toContain(String.fromCharCode(0xfffe));
   });
 
   it('clearly flags missing speaker notes instead of inventing narration', () => {
