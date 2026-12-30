@@ -2,13 +2,19 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { AutosaveService } from './autosave.service';
 import { Presentation } from '../../models/presentation.model';
 
-function makePresentation(id: string, title: string): Presentation {
+function makePresentation(id: string, title: string, slideCount = 1): Presentation {
   return {
     id,
     title,
     topic: title,
     academicLevel: 'bachelor',
-    slides: [],
+    slides: Array.from({ length: slideCount }, (_, index) => ({
+      slideNumber: index + 1,
+      title: `Slide ${index + 1}`,
+      points: ['First point', 'Second point'],
+      speakerNotes: 'Complete presenter narration for the autosave test.',
+      visualSuggestion: 'A clear visual'
+    })),
     createdAt: new Date().toISOString()
   };
 }
@@ -44,6 +50,22 @@ describe('AutosaveService', () => {
     expect(service.loadDraft('user-a')?.presentation.id).toBe('pres-user');
     expect(service.loadDraft('user-b')).toBeNull();
     expect(service.loadDraft()?.presentation.id).toBe('pres-guest');
+  });
+
+  it('restores decks up to the 60-slide application and cloud persistence limit', () => {
+    const deck = makePresentation('pres-60', 'Sixty slide deck', 60);
+    service.saveDraft(deck, 'cosmic', 'professional', 'fade', 'user-a');
+
+    expect(service.loadDraft('user-a')?.presentation.slides).toHaveLength(60);
+  });
+
+  it('refuses to autosave empty or over-limit presentations', () => {
+    const empty = { ...makePresentation('pres-empty', 'Empty deck'), slides: [] };
+    const oversized = makePresentation('pres-61', 'Oversized deck', 61);
+
+    expect(service.saveDraft(empty, 'cosmic', 'professional', 'fade', 'user-a')).toBe('');
+    expect(service.saveDraft(oversized, 'cosmic', 'professional', 'fade', 'user-a')).toBe('');
+    expect(service.loadDraft('user-a')).toBeNull();
   });
 
   it('rejects malformed draft structures and unsupported theme values', () => {
