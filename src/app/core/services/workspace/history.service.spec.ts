@@ -71,6 +71,23 @@ describe('HistoryService cloud presentation sync', () => {
     expect(service.cloudSyncState()).toBe('synced');
   });
 
+  it('does not write the same presentation snapshot repeatedly', async () => {
+    const presentation = mockPresentation();
+    const metadata = {
+      slideTheme: 'cosmic' as const,
+      exportTheme: 'professional' as const,
+      transitionStyle: 'fade' as const
+    };
+
+    service.queueCloudSave('user-1', presentation, metadata);
+    await vi.advanceTimersByTimeAsync(1200);
+    service.queueCloudSave('user-1', presentation, metadata);
+    await vi.advanceTimersByTimeAsync(1200);
+
+    expect(cloudDb.savePresentation).toHaveBeenCalledTimes(1);
+    expect(service.cloudSyncState()).toBe('synced');
+  });
+
   it('cancels pending writes when the authenticated account changes', async () => {
     service.queueCloudSave('user-1', mockPresentation(), {
       slideTheme: 'cosmic',
