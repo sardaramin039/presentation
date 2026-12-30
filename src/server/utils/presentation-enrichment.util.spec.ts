@@ -163,7 +163,7 @@ describe('presentation enrichment providers', () => {
 
     expect(result[0]).toEqual(slides[0]);
     const enriched = result[1] as Record<string, unknown>;
-    const visualData = enriched['visualData'] as { chart: { labels: string[]; datasets: Array<{ data: number[] }> } };
+    const visualData = enriched['visualData'] as { chart: { labels: string[]; datasets: { data: number[] }[] } };
     expect(visualData.chart.labels).toEqual(['2022', '2023', '2024']);
     expect(visualData.chart.datasets[0].data).toEqual([14, 18, 23]);
     expect(enriched['sources']).toEqual(expect.arrayContaining([expect.stringContaining('OpenAlex API')]));
