@@ -315,17 +315,6 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
 .mobile-bottom-nav button { color: #8390a3; }
 .mobile-bottom-nav button.text-indigo-400 { color: #3157cd !important; }
 .mobile-drawer-backdrop { background: rgba(22,34,54,.34) !important; backdrop-filter: blur(5px); }
-.workspace-shell .text-slate-100 { color: #25354e; }
-.workspace-shell .text-white { color: #24344e; }
-.workspace-shell .text-slate-400 { color: #7e8b9e; }
-.workspace-shell .border-slate-800, .workspace-shell .border-slate-800\/80 { border-color: var(--app-border) !important; }
-.workspace-shell .bg-slate-950 { background-color: #fff !important; }
-.workspace-shell .bg-slate-900 { background-color: #f7f9fc !important; }
-.workspace-shell .hover\:bg-slate-900:hover, .workspace-shell .hover\:bg-slate-800:hover { background-color: #eef2fa !important; }
-.workspace-shell .text-slate-300 { color: #65748a; }
-.workspace-shell .text-slate-500 { color: #93a0b1; }
-.workspace-shell .bg-slate-900\/60 { background-color: rgba(241,245,251,.8) !important; }
-.workspace-shell .text-indigo-400 { color: #365bd2; }
 
 @media (max-width: 900px) {
   .dashboard-header { min-height: 70px; gap: 10px; padding-inline: 17px; }
