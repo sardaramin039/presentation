@@ -49,12 +49,22 @@ describe('P0 — Production Hardening Verification Suite', () => {
       expect(decrypted).toBe(plain);
     });
 
+    it('should refuse to encrypt without a caller-supplied secret', async () => {
+      await expect(SecureStorageUtils.encrypt('sensitive text', '')).rejects.toThrow(/secret/i);
+    });
+
+    it('should reject decryption with an incorrect secret', async () => {
+      const payload = await SecureStorageUtils.encrypt('private text', 'test-secret-key-123');
+      await expect(SecureStorageUtils.decrypt(payload, 'another-secret-key-456')).rejects.toThrow();
+    });
+
     it('should generate distinct random IVs for subsequent encryptions of same text', async () => {
       const plain = 'کلیل و زانیاری هەستیار';
-      const enc1 = await SecureStorageUtils.encrypt(plain);
-      const enc2 = await SecureStorageUtils.encrypt(plain);
+      const enc1 = await SecureStorageUtils.encrypt(plain, 'test-secret-key-123');
+      const enc2 = await SecureStorageUtils.encrypt(plain, 'test-secret-key-123');
 
       expect(enc1.iv).not.toBe(enc2.iv);
+      expect(enc1.salt).not.toBe(enc2.salt);
     });
   });
 
@@ -123,6 +133,8 @@ describe('P0 — Production Hardening Verification Suite', () => {
 
       expect(summary.totalSuites).toBeGreaterThan(0);
       expect(summary.results.length).toBe(summary.totalSuites);
+      expect(summary.blockedSuites).toBeGreaterThan(0);
+      expect(summary.overallPassed).toBe(false);
       summary.results.forEach(res => {
         expect(['PASS', 'FAIL', 'BLOCKED_NOT_VERIFIED']).toContain(res.status);
         expect(typeof res.score).toBe('number');
