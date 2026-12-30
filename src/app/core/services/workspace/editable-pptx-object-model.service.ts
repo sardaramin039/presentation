@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import pptxgen from 'pptxgenjs';
 import { AudienceQaBundle, Presentation, PresentationTimingSchedule, Slide, ExportTheme } from '../../models/presentation.model';
 import { SlideDesignSpec } from '../../models/slide-design.model';
 import {
@@ -850,7 +849,10 @@ export class EditablePptxObjectModelService {
    * Generates and downloads the native editable PowerPoint (.pptx) file using pptxgenjs.
    */
   async generateAndDownloadFile(model: EditablePresentationModel, presentationTitle?: string): Promise<void> {
-    const pptx = new pptxgen();
+    // PowerPoint generation is an on-demand workflow. Keep pptxgenjs and its
+    // ZIP dependencies out of the initial editor bundle until the user exports.
+    const { default: PptxGenJS } = await import('pptxgenjs');
+    const pptx = new PptxGenJS();
 
     pptx.title = model.title || presentationTitle || 'پێشکەشکردنی ئەکادیمی';
     pptx.subject = model.topic || model.title;
