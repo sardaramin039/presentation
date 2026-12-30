@@ -6,6 +6,12 @@ import { PresentationOutputValidationError, validateGeneratedPresentationOutput 
 import { sanitizeSvgDiagram } from '../utils/safe-svg.util';
 import { normalizeClientSourceAsUnverified } from '../utils/source-context.util';
 import {
+  attachOpenAlexPublicationTrend,
+  enrichSlidesWithLicensedImages,
+  searchOpenAlexEvidence,
+  searchOpenAlexPublicationTrend
+} from '../utils/presentation-enrichment.util';
+import {
   prepareSlideRefinementInput,
   validateSlideRefinementOutput
 } from '../utils/refine-slide-validation.util';
@@ -380,6 +386,12 @@ aiRouter.post('/generate-presentation', async (req: Request, res: Response) => {
     }
     quotaConsumed = true;
 
+    // Retrieve a small abstract-backed literature set. Provider failure is non-fatal.
+    const researchRecords = await searchOpenAlexEvidence(topic);
+    const researchContext = researchRecords.length > 0
+      ? `\n\nتۆمارەکانی OpenAlex بۆ یارمەتیی پشتگیریی زانیاری (تەنها پوختەی ABSTRACT، نەک تەواوی وتار):\n${researchRecords.map((record, index) => `${index + 1}. سەرچاوە: ${record.reference}\nپوختە: ${record.abstract}`).join('\\n\\n')}\n\nتەنها ئەگەر پوختەکە بە ڕوونی بانگەشەیەک پشتگیری کرد، ئەو سەرچاوەیە لە sources ـی سلایدەکە دابنێ. پوختە بە تەواوی وتار نییە. هیچ وردەکاری، داتای ژمارەیی، ئەنجام یان DOI ـی لە دەرەوەی ئەم تۆمارانە مەهێنە.`
+      : '\\n\\nOpenAlex لەم بابەتەدا پوختەیەکی بەردەستی گونجاوی نەدۆزییەوە؛ هیچ سەرچاوە یان وردەکاریی ساختە زیاد مەکە.';
+
     const levelGuidance: Record<ValidAcademicLevel, string> = {
       qutabxana: 'ئاستی قوتابخانە: زمانی کوردیی سۆرانیی ڕوون، سادە و فێرکاری. خاڵەکان کورت و پڕمانا بن و وتەی پێشکەشکار وەکوو ڕوونکردنەوەی مامۆستایەکی دڵسۆز بێت بۆ قوتابییان.',
       bachelor: 'ئاستی زانکۆ (بەکالۆریۆس): زمانی ئەکادیمیی ستاندارد، پێناسەی زانستیی چەمکەکان، پۆلێنکاریی سیستماتیک و نموونەی ڕوونکەرەوە.',
@@ -410,7 +422,9 @@ ${levelGuidance[level]}
    - داتای ژمارەیی تەنها لە ڕێگەی داتاسێتی پێشکەشکراو و پشکنینکراوی تایبەتەوە دەتوانرێت زیاد بکرێت؛ ئەو ڕێگایە لەم endpoint ـەدا نییە.
 ٣. بنەمای سەرچاوەکان:
 ${sourcesInstruction}
-٤. وتەی پێشکەشکار (speakerNotes): دەبێت ڕێک لەگەڵ ئاستی (${level}) بگونجێت و شیکردنەوەی خاڵەکانی سەر سلایدەکە بێت.
+${researchContext}
+٤. وێنەی ڕاستەقینە: بۆ ئەو سلایدانەی وێنەی فۆتۆگرافی/مێژوویی/جوگرافی یان نموونەی ڕاستەقینە یارمەتی تێگەیشتن دەدات، imageSearchTerms بە ئینگلیزی وەک کورتە وشەی گەڕان بنووسە. زیاتر لە ٤ سلاید وێنەی داواکراو مەکە. بۆ Q&A، سەرچاوەکان، چارت، خشتە و هێڵکاریی چەمکی وێنەی فۆتۆگرافی داوا مەکە؛ ئەگەر پێویست نییە خانەکە بەتاڵ بێت. سیستەم تەنها وێنەی Wikimedia Commons بە مۆڵەتی دیاریکراو دەهێنێت؛ نەدۆزرایەوە هیچ لینکێکی ساختە دروست مەکە.
+٥. وتەی پێشکەشکار (speakerNotes): دەبێت ڕێک لەگەڵ ئاستی (${level}) بگونجێت و شیکردنەوەی خاڵەکانی سەر سلایدەکە بێت.
 ٥. سلایدی کۆتایی (سلایدی ژمارە ${count}): دەبێت تایبەت بێت بە «پرسیار و وەڵام (Q&A) و دەربڕینی سوپاسگوزاری»؛ ناونیشانەکەی سوپاسگوزاری و بانگهێشتی گفتوگۆ بێت، خاڵەکان پوختەی سوپاس و ئامادەیی بۆ وەڵامدانەوەی پرسیارەکانی بینەران/لیژنە لەخۆبگرن، و visualLayout بکرێت بە 'bento-grid'.`;
 
     const outputText = await generateStructuredJson({
@@ -438,6 +452,7 @@ ${sourcesInstruction}
                 },
                 speakerNotes: { type: 'string' },
                 visualSuggestion: { type: 'string' },
+                imageSearchTerms: { type: 'string', description: 'Optional concise English search query for a real, relevant, openly licensed photo; leave empty when no photograph is appropriate.' },
                 visualLayout: {
                   type: 'string',
                   enum: ['hero-split-image', 'bento-grid', 'process-timeline', 'comparison-table', 'scientific-diagram'],
@@ -474,12 +489,31 @@ ${sourcesInstruction}
     } catch {
       throw new PresentationOutputValidationError('Gemini وەڵامی JSON ـی دروستی نەگەڕاندەوە. تکایە دووبارە هەوڵ بدەرەوە.');
     }
-    const data = validateGeneratedPresentationOutput(parsedOutput, count, rawProvidedSources);
+    const allowedSources = [
+      ...providedSources,
+      ...researchRecords.map(record => record.reference)
+    ];
+    const data = validateGeneratedPresentationOutput(parsedOutput, count, allowedSources);
+
+    // Add a topic-specific bibliometric chart only to a literature-review slide.
+    // Counts are OpenAlex-indexed works, not empirical outcome statistics.
+    const publicationTrend = await searchOpenAlexPublicationTrend(topic);
+    const slidesWithTrend = attachOpenAlexPublicationTrend(
+      data.slides,
+      publicationTrend,
+      topic,
+      new Date().toISOString()
+    );
+
+    // Licensed photo retrieval is best-effort; a missing image never fabricates a URL.
+    const slidesWithImages = await enrichSlidesWithLicensedImages(slidesWithTrend);
     return res.json({
       title: data.title,
       topic,
       academicLevel: level,
-      slides: data.slides,
+      slides: slidesWithImages,
+      research: { provider: 'OpenAlex', recordsUsed: researchRecords.length },
+      visualAssets: { provider: 'Wikimedia Commons', licensedImagesAdded: slidesWithImages.filter(slide => Boolean(slide['imageUrl'])).length },
       quota: quotaCheck.quota
     });
   } catch (error: unknown) {
