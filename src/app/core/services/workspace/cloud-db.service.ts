@@ -10,7 +10,8 @@ import {
   collection,
   getDocs,
   getDocFromServer,
-  getDoc
+  getDoc,
+  writeBatch
 } from 'firebase/firestore';
 import { Slide } from '../../models/presentation.model';
 import { AcademicProject } from '../../models/project-workspace.model';
@@ -64,6 +65,12 @@ export interface FirebasePresentation {
   transitionStyle?: string;
   annotations?: Record<number, string>;
   verifiedReferences?: string[];
+}
+
+export interface FirebasePresentationDeletion {
+  id: string;
+  userId: string;
+  deletedAt: string;
 }
 
 export interface UserPreferences {
@@ -188,6 +195,7 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
     assertDocumentSize(sanitizedPayload);
     await setDoc(docRef, sanitizedPayload, { merge: true });
   } catch (error) {
+    if (error instanceof Error && error.message.startsWith('FIRESTORE_')) throw error;
     handleFirestoreError(error, OperationType.WRITE);
   }
 }
@@ -211,13 +219,45 @@ export async function loadPresentationsFromCloud(userId: string): Promise<Fireba
   }
 }
 
-/** Deletes only a presentation belonging to the currently authenticated user. */
+/** Loads deletion markers so other devices do not resurrect stale local history. */
+export async function loadPresentationDeletionsFromCloud(userId: string): Promise<FirebasePresentationDeletion[]> {
+  const firestore = getCurrentFirestore(userId, 'presentationDeletions');
+  try {
+    const snap = await getDocs(collection(firestore, 'users', userId, 'presentationDeletions'));
+    const deletions: FirebasePresentationDeletion[] = [];
+    snap.forEach(docSnap => {
+      const data = docSnap.data() as FirebasePresentationDeletion;
+      if (
+        data &&
+        data.id === docSnap.id &&
+        data.userId === userId &&
+        isSafeDocumentId(docSnap.id) &&
+        typeof data.deletedAt === 'string'
+      ) {
+        deletions.push(data);
+      }
+    });
+    return deletions;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST);
+  }
+}
+
+/** Deletes a presentation and records a user-scoped tombstone for other devices. */
 export async function deletePresentationFromCloud(userId: string, presentationId: string): Promise<void> {
   const firestore = getCurrentFirestore(userId, 'presentations');
   if (!isSafeDocumentId(presentationId)) throw new Error('FIRESTORE_INVALID_PRESENTATION_ID');
   try {
+    const batch = writeBatch(firestore);
     const docRef = doc(firestore, 'users', userId, 'presentations', presentationId);
-    await deleteDoc(docRef);
+    const deletionRef = doc(firestore, 'users', userId, 'presentationDeletions', presentationId);
+    batch.set(deletionRef, {
+      id: presentationId,
+      userId,
+      deletedAt: new Date().toISOString()
+    });
+    batch.delete(docRef);
+    await batch.commit();
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE);
   }
@@ -329,6 +369,11 @@ export class CloudDbService {
   async deletePresentation(userId: string, presentationId: string): Promise<void> {
     if (!this.isBrowser) return;
     return deletePresentationFromCloud(userId, presentationId);
+  }
+
+  async loadPresentationDeletions(userId: string): Promise<FirebasePresentationDeletion[]> {
+    if (!this.isBrowser) return [];
+    return loadPresentationDeletionsFromCloud(userId);
   }
 
   async saveAcademicProject(userId: string, project: AcademicProject): Promise<void> {
