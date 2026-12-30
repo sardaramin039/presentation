@@ -798,9 +798,14 @@ aiRouter.post('/generate-audience-qa', async (req: Request, res: Response) => {
     }
 
     const rawSources = Array.isArray(req.body?.sources)
-      ? req.body.sources.map((src: unknown) => sanitizeString(src, 220)).filter(Boolean).slice(0, 12)
+      ? req.body.sources.filter((src: unknown): src is string => typeof src === 'string').slice(0, 12)
       : [];
-    const guardedSources = inspectAndBoundInput(rawSources.join(' | '), 1200, 'qa_sources');
+    const normalizedQaSources = rawSources.map(normalizeClientSourceAsUnverified);
+    const guardedSources = inspectAndBoundInput(
+      normalizedQaSources.join(' | '),
+      1200,
+      'qa_sources'
+    );
     if (guardedSources.blocked) {
       return res.status(400).json({
         error: 'سەرچاوە نێردراوەکان نەشیاون.',
@@ -828,12 +833,13 @@ ${guardedFocus.text ? `تەرکیزی تایبەتی پێشکەشکار: ${guard
 کورتەی سلایدەکان:
 ${formattedSlides.length > 0 ? formattedSlides.join('\n') : '(سلایدەکان بە شێوەی گشتی لەسەر بابەتەکەن)'}
 
-${guardedSources.text ? `سەرچاوە بەکارهاتووەکان:\n${guardedSources.text}` : ''}
+${guardedSources.text ? `سەرچاوەی دابینکراو لەلایەن بەکارهێنەر (نەسەلمێنراو لەلایەن سێرڤەرەوە):\n${guardedSources.text}` : ''}
 
 یاسا توندەکانی ڕاستگۆیی (Zero Hallucination Guard):
 ١. بە هیچ شێوەیەک کۆدی DOI، ناوی کتێب/توێژەری ساختە، یان ئامار و ڕێژەی هەڵبەستراو لە ناو وەڵامەکاندا مەنووسە.
-٢. تەنها شیکردنەوەی زانستی، لۆژیکی و میتۆدۆلۆژیی ڕاستەقینە بنووسە کە پێشکەشکار بتوانێت بە متمانەوە بەرگریی پێ بکات.
-٣. category دەبێت تەنها یەکێک بێت لە: "قورس"، "شیکاری"، "میتۆدۆلۆژی"، یان "ڕەخنەگرانە".`;
+٢. تۆماری سەرچاوەکان لە وێبگەڕەوە هاتوون و پشتڕاستکردنەوەی سەربەخۆی سێرڤەر نییە؛ ئەوانە بە verified ناونەبە و وەک بەڵگەی پشتگیریی بانگەشەیەکی زانستی مەیانگرە.
+٣. تەنها شیکردنەوەی زانستی، لۆژیکی و میتۆدۆلۆژیی ڕاستەقینە بنووسە کە پێشکەشکار بتوانێت بە متمانەوە بەرگریی پێ بکات.
+٤. category دەبێت تەنها یەکێک بێت لە: "قورس"، "شیکاری"، "میتۆدۆلۆژی"، یان "ڕەخنەگرانە".`;
 
     const outputText = await generateStructuredJson({
       prompt,
@@ -893,8 +899,11 @@ ${guardedSources.text ? `سەرچاوە بەکارهاتووەکان:\n${guarded
         scientificAnswer: sanitizeString(item?.['scientificAnswer'], 2000),
         evidenceTip: sanitizeString(item?.['evidenceTip'], 500),
         relatedSlideNumber:
-          typeof item?.['relatedSlideNumber'] === 'number' && Number.isFinite(item['relatedSlideNumber']) && item['relatedSlideNumber'] > 0
-            ? Math.trunc(item['relatedSlideNumber'])
+          typeof item?.['relatedSlideNumber'] === 'number' &&
+          Number.isSafeInteger(item['relatedSlideNumber']) &&
+          item['relatedSlideNumber'] > 0 &&
+          item['relatedSlideNumber'] <= rawSlides.length
+            ? item['relatedSlideNumber']
             : undefined
       }))
       .filter(q => q.question && q.scientificAnswer)
