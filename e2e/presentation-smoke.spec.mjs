@@ -99,5 +99,5 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     page.waitForEvent('download'),
     docxButton.click()
   ]);
-  expect(download.suggestedFilename()).toMatch(/\\.docx$/i);
+  expect(download.suggestedFilename()).toMatch(/\.docx$/i);
 });
