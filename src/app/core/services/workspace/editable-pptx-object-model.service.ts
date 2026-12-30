@@ -882,7 +882,10 @@ export class EditablePptxObjectModelService {
               w: `${p.wPct}%`,
               h: `${p.hPct}%`,
               showTitle: true,
-              showLegend: true
+              showLegend: true,
+              catAxisLabelFontFace: 'Noto Sans Arabic',
+              valAxisLabelFontFace: 'Noto Sans Arabic',
+              legendFontFace: 'Noto Sans Arabic'
             });
           }
         } else if (obj.type === 'table') {
