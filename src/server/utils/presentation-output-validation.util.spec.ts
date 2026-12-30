@@ -99,7 +99,7 @@ describe('generated presentation output validation', () => {
   it('drops untrusted model-only fields and limits oversized text', () => {
     const payload = makePresentation();
     payload.slides[0]['systemPrompt'] = 'leak';
-    payload.slides[0]['points'] = ['پ'.repeat(900), 'خاڵی دووەم'];
+    payload.slides[0]['points'] = ['پ'.repeat(900), 'خاڵی دووەمی زانستی'];
 
     const result = validateGeneratedPresentationOutput(payload, 2);
     const slide = result.slides[0];
