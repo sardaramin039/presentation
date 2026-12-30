@@ -46,10 +46,21 @@ describe('presentation enrichment providers', () => {
             'methods': [16],
             'and': [17],
             'limitations': [18],
-            'for': [19],
+            'supporting': [19],
             'academic': [20],
             'analysis': [21],
-            'today': [22]
+            'today': [22],
+            'real': [23],
+            'peer': [24],
+            'reviewed': [25],
+            'scientific': [26],
+            'article': [27],
+            'providing': [28],
+            'reliable': [29],
+            'context': [30],
+            'for': [31],
+            'the': [32],
+            'presentation': [33]
           }
         },
         {
