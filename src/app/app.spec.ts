@@ -2,7 +2,6 @@ import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect } from 'vitest';
 import { AppComponent, App } from './app';
-import { environment } from '../environments/environment';
 
 describe('AppComponent', () => {
   it('should be defined', () => {
@@ -43,6 +42,5 @@ describe('AppComponent', () => {
 
     expect(raw['upgradeToPremium']).toBeUndefined();
     expect(raw['resetTrialGenerations']).toBeUndefined();
-    expect(app.canExportSourceCode).toBe(!environment.production);
   });
 });

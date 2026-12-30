@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'hardening/**'
+      - 'codex/**'
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, test, and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Run Vitest suite
+        run: npm test -- --reporter=dot
+
+      - name: Build production application
+        run: npm run build -- --configuration production
+
+  firebase-emulator-e2e:
+    name: Firebase emulator integration and browser E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Install locked application dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install pinned verification tools outside the application dependency tree
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-tools"
+          npm install --prefix "$RUNNER_TEMP/e2e-tools" --no-audit --no-fund --no-save firebase-tools@16.0.1 @playwright/test@1.66.1
+          mkdir -p node_modules/@playwright
+          ln -s "$RUNNER_TEMP/e2e-tools/node_modules/@playwright/test" node_modules/@playwright/test
+          echo "$RUNNER_TEMP/e2e-tools/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Install Chromium and its system dependencies
+        run: playwright install --with-deps chromium
+
+      - name: Replace browser test config with an isolated demo Firebase project
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFile } from 'node:fs/promises';
+
+          const config = {
+            projectId: 'demo-presentation',
+            appId: '1:123456789012:web:abcdef0123456789abcdef',
+            apiKey: 'demo-api-key',
+            authDomain: 'localhost',
+            firestoreDatabaseId: '(default)',
+            storageBucket: 'demo-presentation.appspot.com',
+            messagingSenderId: '123456789012',
+            measurementId: ''
+          };
+
+          await writeFile(
+            'firebase-applet-config.json',
+            JSON.stringify(config, null, 2) + '\n',
+            'utf8'
+          );
+          NODE
+
+      - name: Run Auth/Firestore SDK integration and desktop/mobile browser E2E
+        env:
+          GCLOUD_PROJECT: demo-presentation
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+        run: |
+          firebase --config firebase.emulator.json emulators:exec \
+            --project demo-presentation \
+            --only auth,firestore \
+            "node scripts/firebase-emulator-smoke.mjs && npm run build -- --configuration production && playwright test --config=playwright.config.mjs"

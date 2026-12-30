@@ -60,6 +60,7 @@ service cloud.firestore {
         && data.topic is string && data.topic.size() <= 300
         && data.academicLevel in ['qutabxana', 'bachelor', 'postgrad']
         && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64))
         && data.slides is list && data.slides.size() >= 1 && data.slides.size() <= 30 && data.slides[0] is map
         && (!('executiveSummary' in data) || (data.executiveSummary is string && data.executiveSummary.size() <= 10000))
         && (!('slideTheme' in data) || (data.slideTheme is string && data.slideTheme in ['cosmic', 'sand', 'emerald', 'charcoal']))
@@ -67,6 +68,15 @@ service cloud.firestore {
         && (!('transitionStyle' in data) || (data.transitionStyle is string && data.transitionStyle in ['fade', 'slide', 'push']))
         && (!('annotations' in data) || (data.annotations is map && data.annotations.size() <= 50))
         && (!('verifiedReferences' in data) || (data.verifiedReferences is list && data.verifiedReferences.size() <= 50));
+    }
+
+    function isValidPresentationDeletion(data, userId, presentationId) {
+      return data.keys().hasAll(['id', 'userId', 'deletedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'deletedAt'])
+        && data.id == presentationId
+        && data.userId == userId
+        && data.deletedAt is string
+        && data.deletedAt.size() <= 64;
     }
 
     function isValidUserPresentation(data) {
@@ -78,6 +88,7 @@ service cloud.firestore {
           'topic',
           'academicLevel',
           'createdAt',
+          'updatedAt',
           'slides',
           'executiveSummary',
           'slideTheme',
@@ -108,6 +119,7 @@ service cloud.firestore {
           'topic',
           'academicLevel',
           'createdAt',
+          'updatedAt',
           'slides',
           'executiveSummary',
           'slideTheme',
@@ -118,6 +130,43 @@ service cloud.firestore {
         ])
         && data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128
         && isValidPresentationFields(data);
+    }
+
+    function isValidAcademicProject(data, userId, projectId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'title', 'topic', 'academicLevel', 'projectType',
+          'ownerEmail', 'userRole', 'sources', 'evidenceList', 'claims',
+          'citations', 'comments', 'workflowSteps', 'versions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'title', 'topic', 'academicLevel', 'projectType',
+          'ownerEmail', 'userRole', 'sources', 'evidenceList', 'claims',
+          'citations', 'intelligencePlan', 'evidenceGraph', 'currentDocument',
+          'currentPresentation', 'visualStory', 'comments', 'workflowSteps',
+          'versions', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == projectId
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.topic is string && data.topic.size() <= 1000
+        && data.academicLevel in ['qutabxana', 'bachelor', 'postgrad']
+        && data.projectType in ['thesis', 'dissertation', 'seminar', 'journal_article', 'research_paper', 'presentation']
+        && data.ownerEmail is string && data.ownerEmail.size() <= 256
+        && data.userRole in ['researcher', 'student', 'supervisor', 'professor', 'reviewer']
+        && data.sources is list && data.sources.size() <= 200
+        && data.evidenceList is list && data.evidenceList.size() <= 500
+        && data.claims is list && data.claims.size() <= 500
+        && data.citations is list && data.citations.size() <= 500
+        && data.comments is list && data.comments.size() <= 300
+        && data.workflowSteps is list && data.workflowSteps.size() <= 50
+        && data.versions is list && data.versions.size() <= 100
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('intelligencePlan' in data) || data.intelligencePlan is map)
+        && (!('evidenceGraph' in data) || data.evidenceGraph is map)
+        && (!('currentDocument' in data) || data.currentDocument is map)
+        && (!('currentPresentation' in data) || data.currentPresentation is map)
+        && (!('visualStory' in data) || data.visualStory is map);
     }
 
     // 1. User Profiles & Nested Collections
@@ -154,6 +203,34 @@ service cloud.firestore {
                       && incoming().id == existing().id
                       && incoming().createdAt == existing().createdAt;
         allow delete: if isOwner(userId) && isValidId(presentationId);
+      }
+
+      // Deletion tombstones prevent stale local presentation history from reappearing on other devices.
+      match /presentationDeletions/{presentationId} {
+        allow get, list: if isOwner(userId) && isValidId(presentationId);
+        allow create, update: if isOwner(userId)
+                              && isValidId(presentationId)
+                              && isValidPresentationDeletion(incoming(), userId, presentationId);
+        allow delete: if isOwner(userId) && isValidId(presentationId);
+      }
+
+      // Academic research projects are isolated by Firebase UID and can be
+      // written only by verified owners. User roles here are workflow metadata,
+      // not application-level authorization claims.
+      match /academicProjects/{projectId} {
+        allow get, list: if isOwner(userId) && isVerifiedUser() && isValidId(projectId);
+        allow create: if isOwner(userId)
+                      && isVerifiedUser()
+                      && isValidId(projectId)
+                      && isValidAcademicProject(incoming(), userId, projectId);
+        allow update: if isOwner(userId)
+                      && isVerifiedUser()
+                      && isValidId(projectId)
+                      && isValidAcademicProject(incoming(), userId, projectId)
+                      && incoming().userId == existing().userId
+                      && incoming().id == existing().id
+                      && incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId) && isVerifiedUser() && isValidId(projectId);
       }
 
       // Billing & quota preferences are strictly read-only to client SDKs; only Admin SDK may mutate them

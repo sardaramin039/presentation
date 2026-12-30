@@ -41,7 +41,8 @@ export class AutosaveService implements OnDestroy {
         presentation,
         slideTheme,
         exportTheme,
-        transitionStyle
+        transitionStyle,
+        savedAt: new Date().toISOString()
       };
       const key = this.getStorageKey(userId);
       localStorage.setItem(key, JSON.stringify(state));
@@ -53,16 +54,45 @@ export class AutosaveService implements OnDestroy {
     }
   }
 
+  clearDraft(userId?: string | null): void {
+    if (typeof window === 'undefined') return;
+    try {
+      localStorage.removeItem(this.getStorageKey(userId));
+    } catch {
+      // Storage may be unavailable in private browsing or hardened contexts.
+    }
+  }
+
   loadDraft(userId?: string | null): AutosaveState | null {
     if (typeof window === 'undefined') return null;
     try {
       const key = this.getStorageKey(userId);
       const stored = localStorage.getItem(key);
       if (stored) {
-        const parsed = JSON.parse(stored) as AutosaveState;
-        if (parsed && parsed.presentation && Array.isArray(parsed.presentation.slides)) {
-          return parsed;
-        }
+        const parsed: unknown = JSON.parse(stored);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        const candidate = parsed as Partial<AutosaveState>;
+        const validTheme = ['cosmic', 'sand', 'emerald', 'charcoal'].includes(candidate.slideTheme || '');
+        const validExportTheme = ['professional', 'academic', 'creative'].includes(candidate.exportTheme || '');
+        const validTransition = ['fade', 'slide', 'push'].includes(candidate.transitionStyle || '');
+        const validPresentation =
+          Boolean(candidate.presentation) &&
+          typeof candidate.presentation?.id === 'string' &&
+          Array.isArray(candidate.presentation?.slides) &&
+          candidate.presentation.slides.length <= 30;
+        if (!validPresentation || !validTheme || !validExportTheme || !validTransition) return null;
+
+        const savedAt = typeof candidate.savedAt === 'string' && Number.isFinite(Date.parse(candidate.savedAt))
+          ? candidate.savedAt
+          : candidate.presentation?.createdAt;
+
+        return {
+          presentation: candidate.presentation as Presentation,
+          slideTheme: candidate.slideTheme as SlideTheme,
+          exportTheme: candidate.exportTheme as ExportTheme,
+          transitionStyle: candidate.transitionStyle as TransitionStyle,
+          ...(savedAt ? { savedAt } : {})
+        };
       }
     } catch (e) {
       console.error('Failed to parse autosave data:', e);

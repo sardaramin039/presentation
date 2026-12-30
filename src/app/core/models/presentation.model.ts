@@ -51,6 +51,12 @@ export interface Presentation {
   academicLevel: AcademicLevel;
   slides: Slide[];
   createdAt: string;
+  /** Optional executive summary persisted with the presentation history item. */
+  executiveSummary?: string;
+  /** Last local/cloud mutation timestamp used to resolve cross-device sync conflicts. */
+  updatedAt?: string;
+  slideTheme?: SlideTheme;
+  exportTheme?: ExportTheme;
   transitionStyle?: TransitionStyle;
   annotations?: Record<number, string>;
   verifiedReferences?: string[];
@@ -121,6 +127,7 @@ export interface AutosaveState {
   slideTheme: SlideTheme;
   exportTheme: ExportTheme;
   transitionStyle: TransitionStyle;
+  savedAt?: string;
 }
 
 // ==========================================

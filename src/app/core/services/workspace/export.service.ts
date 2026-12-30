@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { EditablePptxObjectModelService } from './editable-pptx-object-model.service';
+import { AuthService } from './auth.service';
 import { PdfExportService } from './pdf-export.service';
 import { PptxExportFidelityService } from './pptx-export-fidelity.service';
 import {
@@ -29,6 +30,11 @@ export class ExportService {
   private readonly pptxModelService = inject(EditablePptxObjectModelService);
   private readonly fidelityService = inject(PptxExportFidelityService);
   private readonly pdfExportService = inject(PdfExportService);
+  private readonly authService = inject(AuthService);
+
+  private get currentUserId(): string | null {
+    return this.authService.currentUser()?.uid ?? null;
+  }
 
   readonly isExporting = signal<boolean>(false);
 
@@ -46,13 +52,12 @@ export class ExportService {
     this.isExporting.set(true);
     try {
       // ١. دروستکردنی مۆدێلی شیاوی دەستکاریکردن بۆ سلایدەکان
-      const pptxObjectModel = (exportTheme === 'professional' && !summary && !getKurdishLevelName)
-        ? this.pptxModelService.buildEditableModel(presentation)
-        : this.pptxModelService.buildEditableModel(presentation, {
-            exportTheme,
-            summary,
-            getKurdishLevelName
-          });
+      const pptxObjectModel = this.pptxModelService.buildEditableModel(presentation, {
+        exportTheme,
+        summary,
+        getKurdishLevelName,
+        userId: this.currentUserId
+      });
 
       // ٢. پشکنینی کوالێتی و ڕێکخستنی فۆنت و ڕەنگەکان (Fidelity Check)
       const validatedModel = this.fidelityService.validateAndRepair(pptxObjectModel);
@@ -89,13 +94,12 @@ export class ExportService {
     this.isExporting.set(true);
     try {
       // ١. دروستکردنی مۆدێلی ستانداردی سلایدەکان
-      const pptxObjectModel = (exportTheme === 'professional' && !summary && !getKurdishLevelName)
-        ? this.pptxModelService.buildEditableModel(presentation)
-        : this.pptxModelService.buildEditableModel(presentation, {
-            exportTheme,
-            summary,
-            getKurdishLevelName
-          });
+      const pptxObjectModel = this.pptxModelService.buildEditableModel(presentation, {
+        exportTheme,
+        summary,
+        getKurdishLevelName,
+        userId: this.currentUserId
+      });
 
       // ٢. پشکنینی کوالێتی و ڕێکخستنی فۆنت و ڕەنگەکان (Fidelity Check)
       const validatedModel = this.fidelityService.validateAndRepair(pptxObjectModel);
@@ -129,8 +133,8 @@ export class ExportService {
   }
 
   exportToMarkdownFile(presentation: Presentation, summary: string, getKurdishLevelName: (level: string) => string): string {
-    const schedule = buildPresentationTimingSchedule(presentation);
-    const md = formatPresentationMarkdown(presentation, summary, schedule, getKurdishLevelName);
+    const schedule = buildPresentationTimingSchedule(presentation, undefined, undefined, this.currentUserId);
+    const md = formatPresentationMarkdown(presentation, summary, schedule, getKurdishLevelName, this.currentUserId);
     downloadBlobFile('\ufeff' + md, `${sanitizeExportFilename(presentation.title, 'presentation')}.md`, 'text/markdown;charset=utf-8');
     return md;
   }
@@ -152,7 +156,7 @@ export class ExportService {
       txtContent += `===========================================================\n\n`;
     }
 
-    const schedule = buildPresentationTimingSchedule(presentation);
+    const schedule = buildPresentationTimingSchedule(presentation, undefined, undefined, this.currentUserId);
 
     (presentation.slides || []).forEach((s, index) => {
       const entry = schedule.entries[index];
@@ -178,7 +182,7 @@ export class ExportService {
       txtContent += `\n${this.formatTimingScheduleText(schedule)}\n`;
     }
 
-    const cachedQa = getCachedAudienceQa(presentation.id);
+    const cachedQa = getCachedAudienceQa(presentation.id, this.currentUserId);
     const hasQaSlide = (presentation.slides || []).some(s => isAudienceQaPredictionSlide(s));
     if (cachedQa?.questions?.length && !hasQaSlide) {
       txtContent += `\n${this.formatAudienceQaText({ ...cachedQa, questions: cachedQa.questions.slice(0, 5) })}\n`;
@@ -188,7 +192,7 @@ export class ExportService {
   }
 
   getFormattedFullText(presentation: Presentation, getKurdishLevelName: (level: string) => string): string {
-    const schedule = buildPresentationTimingSchedule(presentation);
+    const schedule = buildPresentationTimingSchedule(presentation, undefined, undefined, this.currentUserId);
     let fullText = `=== ناونیشانی سەرەکی: ${presentation.title} ===\n`;
     fullText += `ئاستی ئەکادیمی: ${getKurdishLevelName(presentation.academicLevel)}\n`;
     if (schedule.entries.length > 0) {
@@ -224,7 +228,7 @@ export class ExportService {
       fullText += `\n${this.formatTimingScheduleText(schedule)}\n`;
     }
 
-    const cachedQa = getCachedAudienceQa(presentation.id);
+    const cachedQa = getCachedAudienceQa(presentation.id, this.currentUserId);
     const hasQaSlide = (presentation.slides || []).some(s => isAudienceQaPredictionSlide(s));
     if (cachedQa?.questions?.length && !hasQaSlide) {
       fullText += `\n${this.formatAudienceQaText({ ...cachedQa, questions: cachedQa.questions.slice(0, 5) })}\n`;

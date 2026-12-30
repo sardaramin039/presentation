@@ -40,7 +40,8 @@ export class DataVisualizationService {
   }
 
   /**
-   * Generates a DataVisualizationSpec based on real slide evidence and content without fabricating values.
+   * A snippet is factual chart evidence only when it is explicitly statistical
+   * and its verification status is verified. Mere text presence is insufficient.
    */
   generateDataVizSpec(slide: SlidePlan): DataVisualizationSpec | undefined {
     if (slide.dataVizType === 'none') {
@@ -49,8 +50,23 @@ export class DataVisualizationService {
 
     const title = slide.dataVizDescription || `${slide.title} - شیکاری دراوە`;
     const chartType = slide.dataVizType;
-    const realEvidence = slide.contentPlan.evidence.find(e => e.extractedSnippet && e.extractedSnippet.length > 0);
-    const hasRealData = !!realEvidence;
+    const supportedClaimIds = new Set([
+      ...(slide.contentPlan.primaryClaim?.status === 'supported'
+        ? [slide.contentPlan.primaryClaim.id]
+        : []),
+      ...slide.contentPlan.supportingClaims
+        .filter(claim => claim.status === 'supported')
+        .map(claim => claim.id)
+    ]);
+    const realEvidence = slide.contentPlan.evidence.find(e =>
+      e.evidenceType === 'statistical' &&
+      e.verificationStatus === 'verified' &&
+      typeof e.claimId === 'string' &&
+      supportedClaimIds.has(e.claimId) &&
+      typeof e.extractedSnippet === 'string' &&
+      e.extractedSnippet.trim().length > 0
+    );
+    const hasRealData = Boolean(realEvidence);
 
     return {
       chartType,
@@ -68,7 +84,8 @@ export class DataVisualizationService {
   }
 
   /**
-   * Generates a strict ChartSpecification for visual intelligence architecture.
+   * A chart is marked verified only when the exact evidence record and its
+   * evidence map agree, and both explicitly carry verified status.
    */
   generateChartSpecification(slide: SlidePlan): ChartSpecification | undefined {
     if (slide.dataVizType === 'none') {
@@ -76,23 +93,53 @@ export class DataVisualizationService {
     }
 
     const visualType = this.mapDataVizToVisualType(slide.dataVizType);
-    const evidence = slide.contentPlan.evidence[0];
-    const citationMap = slide.citationMaps[0];
-    const evidenceMap = slide.evidenceMaps[0];
+    const supportedClaimIds = new Set([
+      ...(slide.contentPlan.primaryClaim?.status === 'supported'
+        ? [slide.contentPlan.primaryClaim.id]
+        : []),
+      ...slide.contentPlan.supportingClaims
+        .filter(claim => claim.status === 'supported')
+        .map(claim => claim.id)
+    ]);
+    const evidence = slide.contentPlan.evidence.find(item =>
+      typeof item.extractedSnippet === 'string' && item.extractedSnippet.trim().length > 0
+    );
+    const evidenceClaimSupported = Boolean(
+      evidence?.claimId && supportedClaimIds.has(evidence.claimId)
+    );
+    const evidenceMap = evidence
+      ? slide.evidenceMaps.find(item => item.evidenceId === evidence.id)
+      : undefined;
+    const citationMap = evidenceMap
+      ? slide.citationMaps.find(item => item.citationId === evidenceMap.citationId)
+      : undefined;
+
+    const hasVerifiedTrace = Boolean(
+      evidenceClaimSupported &&
+      evidence?.verificationStatus === 'verified' &&
+      evidenceMap?.verificationStatus === 'verified' &&
+      evidenceMap.evidenceId === evidence?.id &&
+      evidenceMap.claimId === evidence?.claimId &&
+      evidenceMap.sourceId &&
+      evidenceMap.sourceId !== 'source_root' &&
+      citationMap?.sourceId === evidenceMap.sourceId &&
+      Boolean(citationMap.inText.trim()) &&
+      Boolean(citationMap.fullReference.trim())
+    );
 
     let dataStatus: VisualDataStatus = 'data_missing';
     if (evidence) {
-      dataStatus = evidenceMap?.verificationStatus === 'verified' ? 'verified' : 'unverified_data';
+      dataStatus = hasVerifiedTrace ? 'verified' : 'unverified_data';
     }
 
     const accessibilityDescription = evidence
-      ? `چارتی ${slide.dataVizType} نیشاندانی داتای پاشکۆی ئەکادیمی: ${evidence.extractedSnippet.substring(0, 100)}`
-      : `چارتی ${slide.dataVizType} - بەهۆی نەبوونی داتای فاکتی نەگیراو، ڕووکاری ڕێنماییکەر نیشاندراوە بێ بەکار هێنانی ژمارەی خەیاڵی.`;
+      ? `چارتی ${slide.dataVizType} نیشاندانی بەڵگەی ئەکادیمی: ${evidence.extractedSnippet.substring(0, 100)}`
+      : `چارتی ${slide.dataVizType} - داتای فاکتی پشتڕاستکراو بەردەست نییە؛ ژمارەی خەیاڵی بەکارناهێنرێت.`;
 
     return {
       id: `chart_${slide.slideNumber}_${Date.now()}`,
       type: visualType,
-      title: slide.dataVizDescription || `${slide.title} - ئاماری فاکتی`,
+      title: slide.dataVizDescription || `${slide.title} - داتای ئەکادیمی`,
       xAxisLabel: this.getXAxisLabel(slide.dataVizType),
       yAxisLabel: this.getYAxisLabel(slide.dataVizType),
       series: undefined,
@@ -106,10 +153,24 @@ export class DataVisualizationService {
   }
 
   /**
-   * Creates a VisualEvidenceLink mapping between a visual element and academic backing.
+   * Creates a VisualEvidenceLink for the evidence record represented by the
+   * slide, rather than blindly attaching the first unrelated evidence map.
    */
   createEvidenceLink(visualId: string, slide: SlidePlan): VisualEvidenceLink | undefined {
-    const evidenceMap = slide.evidenceMaps[0];
+    const supportedClaimIds = new Set([
+      ...(slide.contentPlan.primaryClaim?.status === 'supported'
+        ? [slide.contentPlan.primaryClaim.id]
+        : []),
+      ...slide.contentPlan.supportingClaims
+        .filter(claim => claim.status === 'supported')
+        .map(claim => claim.id)
+    ]);
+    const evidence = slide.contentPlan.evidence.find(item =>
+      item.id && item.claimId && supportedClaimIds.has(item.claimId)
+    );
+    const evidenceMap = evidence
+      ? slide.evidenceMaps.find(item => item.evidenceId === evidence.id)
+      : undefined;
     if (!evidenceMap) {
       return undefined;
     }
@@ -154,11 +215,17 @@ export class DataVisualizationService {
   }
 
   /**
-   * Converts raw evidence & dataset requests into explainable visualization plans.
+   * Without an explicitly supplied dataset, return an empty dataset. Never
+   * invent sample categories or numeric values to make a chart appear valid.
    */
   processVisualizationRequest(request: VisualizationRequest): VisualizationPlan {
-    const dataset = request.data?.datasets?.[0] || this.extractFallbackDataset();
-    if (dataset.fields?.length) {
+    const dataset: VisualizationDataset = request.data?.datasets?.[0] || {
+      id: `missing_${request.id}`,
+      title: 'داتای ڕاستەقینە نەنێردراوە',
+      fields: [],
+      rows: []
+    };
+    if (dataset.fields.length > 0) {
       this.classificationService.classifyField(dataset.fields[0]);
     }
 
@@ -180,9 +247,9 @@ export class DataVisualizationService {
             datasetId: dataset.id,
             evidenceId: dataset.sourceEvidenceId || 'evidence_root',
             sourceId: dataset.sourceCitationId || 'source_root',
-            providerName: 'Academic Research Engine',
-            verificationStatus: 'verified',
-            traceabilityPath: `Request(${request.id}) -> Dataset(${dataset.id}) -> Evidence(${dataset.sourceEvidenceId || 'direct'})`
+            providerName: 'No registry confirmation',
+            verificationStatus: 'unverified',
+            traceabilityPath: `Request(${request.id}) -> Dataset(${dataset.id}) -> No verified source/evidence link`
           }
         ];
 
@@ -220,21 +287,6 @@ export class DataVisualizationService {
     return {
       ...slide,
       visualData: updatedVisualData
-    };
-  }
-
-  private extractFallbackDataset(): VisualizationDataset {
-    return {
-      id: 'ds_fallback',
-      title: 'داتای دەرهێنراو لە دەق',
-      fields: [
-        { name: 'پۆل', dataType: 'categorical', sampleValues: ['تەوەرەی A', 'تەوەرەی B'] },
-        { name: 'بەها', dataType: 'quantitative', sampleValues: [50, 75] }
-      ],
-      rows: [
-        { 'پۆل': 'تەوەرەی A', 'بەها': 50 },
-        { 'پۆل': 'تەوەرەی B', 'بەها': 75 }
-      ]
     };
   }
 

@@ -27,6 +27,7 @@ import {
   saveTimingSettings as saveTimingSettingsUtil
 } from '../../utils/presentation-timing.util';
 import {
+  cacheAudienceQa,
   createAudienceQaPredictionSlide,
   getCachedAudienceQa,
   isAudienceQaPredictionSlide as isAudienceQaPredictionSlideUtil
@@ -660,6 +661,10 @@ export class PresentationService {
     };
   }
 
+  private getScopedPresentationCacheKey(prefix: string, presentationId: string): string {
+    return prefix + (this.authService.currentUser()?.uid || 'guest') + '_' + presentationId;
+  }
+
   private async buildAuthHeaders(): Promise<Record<string, string>> {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
     const token = await this.authService.getIdToken();
@@ -768,7 +773,25 @@ export class PresentationService {
 
     const rawSlide = await response.json();
     const validatedSlide = validateSlide(rawSlide, slide.slideNumber);
-    return this.applyArchitecturalPolish([validatedSlide])[0];
+
+    // Refinement changes text and notes, not the user's existing visual assets,
+    // table/chart data, provenance, or citations. Preserve those source fields.
+    const mergedSlide: Slide = {
+      ...slide,
+      ...validatedSlide,
+      slideNumber: slide.slideNumber,
+      bulletPoints: validatedSlide.points,
+      sources: slide.sources || [],
+      citations: slide.citations || [],
+      aiImage: slide.aiImage,
+      imageUrl: slide.imageUrl,
+      svgDiagram: slide.svgDiagram,
+      visualData: slide.visualData,
+      dataStats: slide.dataStats,
+      table: slide.table
+    };
+
+    return this.applyArchitecturalPolish([mergedSlide])[0];
   }
 
   public async generateSummary(
@@ -796,7 +819,7 @@ export class PresentationService {
 
     if (typeof window !== 'undefined' && presentationId && summaryText) {
       try {
-        localStorage.setItem(`${STORAGE_KEYS.SUMMARY_PREFIX}${presentationId}`, summaryText);
+        localStorage.setItem(this.getScopedPresentationCacheKey(STORAGE_KEYS.SUMMARY_PREFIX, presentationId), summaryText);
       } catch (e) {
         console.error('Failed to save summary to localStorage:', e);
       }
@@ -808,7 +831,14 @@ export class PresentationService {
   public getAssociatedSummary(presentationId: string): string {
     if (typeof window === 'undefined' || !presentationId) return '';
     try {
-      return localStorage.getItem(`${STORAGE_KEYS.SUMMARY_PREFIX}${presentationId}`) || '';
+      const scopedKey = this.getScopedPresentationCacheKey(STORAGE_KEYS.SUMMARY_PREFIX, presentationId);
+      const scopedValue = localStorage.getItem(scopedKey);
+      if (scopedValue) return scopedValue;
+      // Legacy unscoped summaries belong to guest mode only.
+      if (!this.authService.currentUser()?.uid) {
+        return localStorage.getItem(`${STORAGE_KEYS.SUMMARY_PREFIX}${presentationId}`) || '';
+      }
+      return '';
     } catch {
       return '';
     }
@@ -823,11 +853,11 @@ export class PresentationService {
   }
 
   public getSavedTimingSettings(presentation: Presentation | null): { totalMinutes: number; qaBufferMinutes: number } {
-    return getSavedTimingSettingsUtil(presentation);
+    return getSavedTimingSettingsUtil(presentation, this.authService.currentUser()?.uid);
   }
 
   public saveTimingSettings(presentationId: string, totalMinutes: number, qaBufferMinutes: number): void {
-    saveTimingSettingsUtil(presentationId, totalMinutes, qaBufferMinutes);
+    saveTimingSettingsUtil(presentationId, totalMinutes, qaBufferMinutes, this.authService.currentUser()?.uid);
     this.timingSettingsVersion.update(v => v + 1);
   }
 
@@ -836,7 +866,7 @@ export class PresentationService {
     requestedMinutes?: number,
     requestedQaBufferMinutes?: number
   ): PresentationTimingSchedule {
-    return buildTimingScheduleUtil(presentation, requestedMinutes, requestedQaBufferMinutes);
+    return buildTimingScheduleUtil(presentation, requestedMinutes, requestedQaBufferMinutes, this.authService.currentUser()?.uid);
   }
 
   public async generateAudienceQa(
@@ -890,7 +920,7 @@ export class PresentationService {
 
     if (typeof window !== 'undefined' && presentation.id && bundle.questions.length > 0) {
       try {
-        localStorage.setItem(`${STORAGE_KEYS.QA_PREFIX}${presentation.id}`, JSON.stringify(bundle));
+        cacheAudienceQa(bundle, this.authService.currentUser()?.uid);
       } catch (e) {
         console.error('Failed to save audience Q&A to localStorage:', e);
       }
@@ -900,6 +930,6 @@ export class PresentationService {
   }
 
   public getAssociatedAudienceQa(presentationId: string): AudienceQaBundle | null {
-    return getCachedAudienceQa(presentationId);
+    return getCachedAudienceQa(presentationId, this.authService.currentUser()?.uid);
   }
 }

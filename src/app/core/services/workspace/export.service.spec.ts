@@ -41,7 +41,9 @@ describe('ExportService', () => {
 
     await service.exportToPptx(dummyPresentation);
 
-    expect(mockPptxModelService.buildEditableModel).toHaveBeenCalledWith(dummyPresentation);
+    expect(mockPptxModelService.buildEditableModel).toHaveBeenCalledWith(dummyPresentation, {
+      exportTheme: 'professional', summary: '', getKurdishLevelName: undefined, userId: null
+    });
     expect(mockFidelityService.validateAndRepair).toHaveBeenCalled();
     expect(mockPptxModelService.generateAndDownloadFile).toHaveBeenCalled();
     expect(service.isExporting()).toBe(false);
@@ -53,7 +55,9 @@ describe('ExportService', () => {
 
     await service.exportToPdf(dummyPresentation);
 
-    expect(mockPptxModelService.buildEditableModel).toHaveBeenCalledWith(dummyPresentation);
+    expect(mockPptxModelService.buildEditableModel).toHaveBeenCalledWith(dummyPresentation, {
+      exportTheme: 'professional', summary: '', getKurdishLevelName: undefined, userId: null
+    });
     expect(mockFidelityService.validateAndRepair).toHaveBeenCalled();
     expect(mockPdfExportService.generateAndDownloadPdf).toHaveBeenCalledWith(
       expect.anything(),

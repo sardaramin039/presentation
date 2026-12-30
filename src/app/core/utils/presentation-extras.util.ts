@@ -143,7 +143,8 @@ export function formatPresentationMarkdown(
   presentation: Presentation,
   summary: string,
   schedule: PresentationTimingSchedule,
-  getKurdishLevelName: (level: string) => string
+  getKurdishLevelName: (level: string) => string,
+  userId?: string | null
 ): string {
   const lines: string[] = [
     `# ${presentation.title || 'پێشکەشکردنی ئەکادیمی'}`,
@@ -195,7 +196,7 @@ export function formatPresentationMarkdown(
     lines.push('');
   }
 
-  const cachedQa = getCachedAudienceQa(presentation.id);
+  const cachedQa = getCachedAudienceQa(presentation.id, userId);
   const hasQaSlide = (presentation.slides || []).some(s => isAudienceQaPredictionSlide(s));
   if (cachedQa?.questions?.length && !hasQaSlide) {
     lines.push('## پێشبینیی ٥ پرسیاری گرنگی ئامادەبووان و نموونەی وەڵام', '');

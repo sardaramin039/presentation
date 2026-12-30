@@ -19,7 +19,7 @@ export interface ExportFidelityReport {
   providedIn: 'root'
 })
 export class PptxExportFidelityService {
-  private readonly safeFonts = ['Calibri', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Segoe UI'];
+  private readonly safeFonts = ['Noto Sans Arabic', 'Vazirmatn', 'Calibri', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Segoe UI'];
 
   /**
    * Validates and repairs an EditablePresentationModel before generating PowerPoint slides.
@@ -38,8 +38,8 @@ export class PptxExportFidelityService {
         p.hPct = Math.max(0.5, Math.min(100 - p.yPct, Number.isFinite(p.hPct) ? p.hPct : 10));
 
         // 2. Validate fontFace and fontSize
-        if (p.fontFace && !this.safeFonts.includes(p.fontFace)) {
-          p.fontFace = 'Calibri';
+        if ((obj.type === 'text' || obj.type === 'citation') && (!p.fontFace || !this.safeFonts.includes(p.fontFace))) {
+          p.fontFace = 'Noto Sans Arabic';
         }
         if (p.fontPt !== undefined) {
           const safeFont = Number.isFinite(p.fontPt) ? p.fontPt : 12;
@@ -57,13 +57,15 @@ export class PptxExportFidelityService {
           p.borderHex = this.normalizeHex(p.borderHex, '4F46E5');
         }
 
-        // 4. Preserve Kurdish RTL orientation for Kurdish text elements
+        // 4. Infer paragraph direction from its actual script, not the app's UI locale.
+        // This keeps Kurdish/Arabic mixed-script paragraphs RTL while English-only
+        // paragraphs remain LTR in the same presentation.
         if (obj.type === 'text' || obj.type === 'citation') {
-          if (p.text && /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(p.text)) {
-            p.rtl = true;
-            if (!p.align || p.align === 'left') {
-              p.align = 'right';
-            }
+          const hasArabicScript = typeof p.text === 'string' &&
+            /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(p.text);
+          p.rtl = hasArabicScript;
+          if (hasArabicScript && (!p.align || p.align === 'left')) {
+            p.align = 'right';
           }
         }
 
@@ -122,6 +124,11 @@ export class PptxExportFidelityService {
       pptx.layout = exportSpec.aspectRatio === '4:3' ? 'LAYOUT_4x3' : 'LAYOUT_16x9';
 
       const theme = exportSpec.theme;
+      pptx.theme = {
+        headFontFace: theme.fontFamilyTitle || 'Noto Sans Arabic',
+        bodyFontFace: theme.fontFamilyBody || 'Noto Sans Arabic'
+      };
+      pptx.rtlMode = exportSpec.language !== 'en';
 
       for (const slideSpec of exportSpec.slides) {
         const slide = pptx.addSlide();
@@ -138,8 +145,10 @@ export class PptxExportFidelityService {
               fontSize: data.fontPt,
               bold: data.fontWeight === 'bold' || data.fontWeight === '700',
               color: data.colorHex.replace('#', ''),
-              fontFace: theme.fontFamilyBody,
-              align: data.align
+              fontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
+              align: data.align,
+              rtlMode: data.direction === 'rtl' ||
+                (data.direction !== 'ltr' && /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(data.text))
             });
           } else if (element.kind === 'chart') {
             const data: ChartElement = element.data;
@@ -164,14 +173,17 @@ export class PptxExportFidelityService {
               h: `${data.bounds.hPct}%`,
               showTitle: true,
               title: data.title,
-              showLegend: data.legendPosition !== 'none'
+              showLegend: data.legendPosition !== 'none',
+              catAxisLabelFontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
+              valAxisLabelFontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
+              legendFontFace: theme.fontFamilyBody || 'Noto Sans Arabic'
             });
           } else if (element.kind === 'table') {
             const data: TableElement = element.data;
 
             const tableRows = [
-              data.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF' } })),
-              ...data.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155' } })))
+              data.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(h), align: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(h) ? 'right' as const : 'left' as const } })),
+              ...data.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(cell)), align: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(cell)) ? 'right' as const : 'left' as const } })))
             ];
 
             slide.addTable(tableRows, {
@@ -213,7 +225,9 @@ export class PptxExportFidelityService {
                 h: `${data.bounds.hPct - 2}%`,
                 fontSize: 10,
                 color: '475569',
-                align: 'center'
+                fontFace: 'Noto Sans Arabic',
+                align: 'center',
+                rtlMode: true
               });
             }
           } else if (element.kind === 'citation') {
@@ -227,7 +241,9 @@ export class PptxExportFidelityService {
               h: `${data.bounds.hPct}%`,
               fontSize: 9,
               color: '64748B',
-              align: 'right'
+              fontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
+              align: 'right',
+              rtlMode: exportSpec.language !== 'en'
             });
           } else if (element.kind === 'shape') {
             slide.addShape(pptx.ShapeType.rect, {

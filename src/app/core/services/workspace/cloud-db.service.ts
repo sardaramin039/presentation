@@ -10,9 +10,12 @@ import {
   collection,
   getDocs,
   getDocFromServer,
-  getDoc
+  getDoc,
+  runTransaction,
+  writeBatch
 } from 'firebase/firestore';
 import { Slide } from '../../models/presentation.model';
+import { AcademicProject } from '../../models/project-workspace.model';
 import { getSafeAuth } from './firebase-auth-client';
 import firebaseConfig from '../../../../../firebase-applet-config.json';
 
@@ -26,43 +29,26 @@ export enum OperationType {
 }
 
 export interface FirestoreErrorInfo {
-  error: string;
+  errorCode: string;
   operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-    tenantId?: string | null;
-    providerInfo?: {
-      providerId?: string | null;
-      email?: string | null;
-    }[];
-  };
 }
 
-export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): never {
-  const currentAuth = getSafeAuth();
-  const currentUser = currentAuth?.currentUser;
+function getErrorCode(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'code' in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'string' && /^[A-Z0-9_/.-]{1,80}$/i.test(code)) return code;
+  }
+  return 'UNKNOWN';
+}
+
+export function handleFirestoreError(error: unknown, operationType: OperationType): never {
   const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: currentUser?.uid ?? null,
-      email: currentUser?.email ?? null,
-      emailVerified: currentUser?.emailVerified ?? null,
-      isAnonymous: currentUser?.isAnonymous ?? null,
-      tenantId: currentUser?.tenantId ?? null,
-      providerInfo: currentUser?.providerData?.map(provider => ({
-        providerId: provider.providerId,
-        email: provider.email,
-      })) || []
-    },
-    operationType,
-    path
+    errorCode: getErrorCode(error),
+    operationType
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  // Never log UIDs, email addresses, provider identities, document payloads, or raw SDK errors.
+  console.error('Firestore operation failed:', JSON.stringify(errInfo));
+  throw new Error('FIRESTORE_' + operationType.toUpperCase() + '_FAILED');
 }
 
 export interface FirebasePresentation {
@@ -72,6 +58,7 @@ export interface FirebasePresentation {
   topic: string;
   academicLevel: 'qutabxana' | 'bachelor' | 'postgrad';
   createdAt: string;
+  updatedAt?: string;
   slides: Slide[];
   executiveSummary?: string;
   slideTheme?: string;
@@ -81,41 +68,56 @@ export interface FirebasePresentation {
   verifiedReferences?: string[];
 }
 
+export interface FirebasePresentationDeletion {
+  id: string;
+  userId: string;
+  deletedAt: string;
+}
+
 export interface UserPreferences {
   isPremiumUser: boolean;
   dailyGenerationsCount: number;
   lastGenerationDate: string;
 }
 
-// Function to safely obtain Firestore instance in client environment using firestoreDatabaseId
 function getSafeFirestore(): Firestore | null {
   if (typeof window === 'undefined') return null;
   try {
     const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
     return getFirestore(app, firebaseConfig.firestoreDatabaseId);
-  } catch (e) {
-    console.warn('Firebase Firestore initialization skipped or failed:', e);
+  } catch {
+    console.warn('Firebase Firestore initialization failed.');
     return null;
   }
 }
 
 export const db: Firestore | null = getSafeFirestore();
 
+function assertUserDocumentAccess(userId: string): void {
+  const currentUser = getSafeAuth()?.currentUser;
+  if (!currentUser || currentUser.uid !== userId) {
+    throw new Error('FIRESTORE_AUTH_MISMATCH');
+  }
+}
+
+function isSafeDocumentId(value: string): boolean {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+}
+
 /**
- * Validates connection to firestore server securely
+ * Checks connectivity by reading the signed-in user's own profile document.
+ * The previous test/connection document was covered by the global deny rule,
+ * so a normal client could never successfully use it as a health check.
  */
 export async function validateFirestoreConnection(): Promise<boolean> {
   const firestore = db || getSafeFirestore();
-  if (!firestore) return false;
+  const currentUser = getSafeAuth()?.currentUser;
+  if (!firestore || !currentUser?.uid) return false;
 
   try {
-    const testDocRef = doc(firestore, 'test', 'connection');
-    await getDocFromServer(testDocRef);
+    await getDocFromServer(doc(firestore, 'users', currentUser.uid));
     return true;
-  } catch (error: unknown) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-    }
+  } catch {
     return false;
   }
 }
@@ -133,13 +135,33 @@ function sanitizeAnnotationsForCloud(annotations?: Record<number, string>): Reco
   return Object.keys(sanitized).length > 0 ? sanitized : undefined;
 }
 
-/**
- * Saves a presentation to firestore under user's nested collection
- */
-export async function savePresentationToCloud(userId: string, presentation: FirebasePresentation): Promise<void> {
+function getCurrentFirestore(userId: string, path: string): Firestore {
   const firestore = db || getSafeFirestore();
-  if (!firestore || !userId) return;
-  const path = `users/${userId}/presentations/${presentation.id}`;
+  if (!firestore) throw new Error('FIRESTORE_UNAVAILABLE');
+  if (!userId || userId.length > 128) throw new Error('FIRESTORE_INVALID_USER');
+  assertUserDocumentAccess(userId);
+  if (!path) throw new Error('FIRESTORE_INVALID_PATH');
+  return firestore;
+}
+
+function assertDocumentSize(payload: unknown): void {
+  const serialized = JSON.stringify(payload);
+  if (typeof serialized !== 'string') throw new Error('FIRESTORE_SERIALIZATION_FAILED');
+  const byteLength = new TextEncoder().encode(serialized).byteLength;
+  // Keep a safety margin below Firestore's 1 MiB document limit.
+  if (byteLength > 800_000) throw new Error('FIRESTORE_DOCUMENT_TOO_LARGE');
+}
+
+/** Saves a presentation under the authenticated user's nested collection. */
+export async function savePresentationToCloud(userId: string, presentation: FirebasePresentation): Promise<void> {
+  const firestore = getCurrentFirestore(userId, 'presentations');
+  if (!presentation || !isSafeDocumentId(presentation.id)) {
+    throw new Error('FIRESTORE_INVALID_PRESENTATION_ID');
+  }
+  if (!Array.isArray(presentation.slides) || presentation.slides.length > 30) {
+    throw new Error('FIRESTORE_INVALID_PRESENTATION');
+  }
+
   try {
     const docRef = doc(firestore, 'users', userId, 'presentations', presentation.id);
     const sanitizedAnnotations = sanitizeAnnotationsForCloud(presentation.annotations);
@@ -148,94 +170,200 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
       : undefined;
 
     const sanitizedPayload: Record<string, unknown> = {
-      id: String(presentation.id || 'pres_' + Date.now()).slice(0, 128),
-      userId: String(userId).slice(0, 128),
+      id: presentation.id,
+      userId,
       title: String(presentation.title || 'پێشکەشکردن').slice(0, 300),
       topic: String(presentation.topic || presentation.title || '').slice(0, 300),
       academicLevel: ['qutabxana', 'bachelor', 'postgrad'].includes(presentation.academicLevel)
         ? presentation.academicLevel
         : 'bachelor',
       createdAt: String(presentation.createdAt || new Date().toISOString()).slice(0, 64),
-      slides: Array.isArray(presentation.slides) ? presentation.slides.slice(0, 30) : [],
-      ...(presentation.executiveSummary ? { executiveSummary: String(presentation.executiveSummary).slice(0, 10000) } : {}),
-      ...(presentation.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(presentation.slideTheme)
-        ? { slideTheme: presentation.slideTheme }
-        : {}),
-      ...(presentation.exportTheme && ['professional', 'academic', 'creative'].includes(presentation.exportTheme)
-        ? { exportTheme: presentation.exportTheme }
-        : {}),
-      ...(presentation.transitionStyle && ['fade', 'slide', 'push'].includes(presentation.transitionStyle)
-        ? { transitionStyle: presentation.transitionStyle }
-        : {}),
-      ...(sanitizedAnnotations ? { annotations: sanitizedAnnotations } : {}),
-      ...(sanitizedRefs && sanitizedRefs.length > 0 ? { verifiedReferences: sanitizedRefs } : {})
+      updatedAt: String(presentation.updatedAt || new Date().toISOString()).slice(0, 64),
+      slides: presentation.slides.slice(0, 30),
+      executiveSummary: String(presentation.executiveSummary ?? '').slice(0, 10000),
+      slideTheme: presentation.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(presentation.slideTheme)
+        ? presentation.slideTheme
+        : 'cosmic',
+      exportTheme: presentation.exportTheme && ['professional', 'academic', 'creative'].includes(presentation.exportTheme)
+        ? presentation.exportTheme
+        : 'professional',
+      transitionStyle: presentation.transitionStyle && ['fade', 'slide', 'push'].includes(presentation.transitionStyle)
+        ? presentation.transitionStyle
+        : 'fade',
+      annotations: sanitizedAnnotations || {},
+      verifiedReferences: sanitizedRefs || []
     };
-    await setDoc(docRef, sanitizedPayload, { merge: true });
+    assertDocumentSize(sanitizedPayload);
+    const deletionRef = doc(firestore, 'users', userId, 'presentationDeletions', presentation.id);
+    await runTransaction(firestore, async transaction => {
+      const deletionSnapshot = await transaction.get(deletionRef);
+      if (deletionSnapshot.exists()) {
+        throw new Error('FIRESTORE_PRESENTATION_DELETED');
+      }
+
+      const existingSnapshot = await transaction.get(docRef);
+      if (existingSnapshot.exists()) {
+        const existingData = existingSnapshot.data();
+        const existingUpdatedAt = Date.parse(String(existingData['updatedAt'] || existingData['createdAt'] || ''));
+        const incomingUpdatedAt = Date.parse(String(sanitizedPayload['updatedAt'] || ''));
+        if (
+          Number.isFinite(existingUpdatedAt) &&
+          Number.isFinite(incomingUpdatedAt) &&
+          incomingUpdatedAt < existingUpdatedAt
+        ) {
+          throw new Error('FIRESTORE_STALE_PRESENTATION_WRITE');
+        }
+      }
+
+      transaction.set(docRef, sanitizedPayload, { merge: true });
+    });
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    if (error instanceof Error && error.message.startsWith('FIRESTORE_')) throw error;
+    handleFirestoreError(error, OperationType.WRITE);
   }
 }
 
-/**
- * Loads all presentations for a specific user from cloud
- */
+/** Loads presentations only from the currently authenticated user's collection. */
 export async function loadPresentationsFromCloud(userId: string): Promise<FirebasePresentation[]> {
-  const firestore = db || getSafeFirestore();
-  if (!firestore || !userId) return [];
-  const path = `users/${userId}/presentations`;
+  const firestore = getCurrentFirestore(userId, 'presentations');
   try {
     const colRef = collection(firestore, 'users', userId, 'presentations');
     const snap = await getDocs(colRef);
     const presentations: FirebasePresentation[] = [];
     snap.forEach((docSnap) => {
-      presentations.push(docSnap.data() as FirebasePresentation);
+      const data = docSnap.data() as FirebasePresentation;
+      if (data && data.id === docSnap.id && isSafeDocumentId(docSnap.id)) {
+        presentations.push(data);
+      }
     });
     return presentations;
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(error, OperationType.LIST);
   }
 }
 
-/**
- * Deletes a cloud-saved presentation
- */
-export async function deletePresentationFromCloud(userId: string, presentationId: string): Promise<void> {
-  const firestore = db || getSafeFirestore();
-  if (!firestore || !userId) return;
-  const path = `users/${userId}/presentations/${presentationId}`;
+/** Loads deletion markers so other devices do not resurrect stale local history. */
+export async function loadPresentationDeletionsFromCloud(userId: string): Promise<FirebasePresentationDeletion[]> {
+  const firestore = getCurrentFirestore(userId, 'presentationDeletions');
   try {
-    const docRef = doc(firestore, 'users', userId, 'presentations', presentationId);
-    await deleteDoc(docRef);
+    const snap = await getDocs(collection(firestore, 'users', userId, 'presentationDeletions'));
+    const deletions: FirebasePresentationDeletion[] = [];
+    snap.forEach(docSnap => {
+      const data = docSnap.data() as FirebasePresentationDeletion;
+      if (
+        data &&
+        data.id === docSnap.id &&
+        data.userId === userId &&
+        isSafeDocumentId(docSnap.id) &&
+        typeof data.deletedAt === 'string'
+      ) {
+        deletions.push(data);
+      }
+    });
+    return deletions;
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error, OperationType.LIST);
   }
 }
 
-/**
- * Billing and quota preferences are server-managed only; client writes are blocked.
- */
+/** Deletes a presentation and records a user-scoped tombstone for other devices. */
+export async function deletePresentationFromCloud(userId: string, presentationId: string): Promise<void> {
+  const firestore = getCurrentFirestore(userId, 'presentations');
+  if (!isSafeDocumentId(presentationId)) throw new Error('FIRESTORE_INVALID_PRESENTATION_ID');
+  try {
+    const batch = writeBatch(firestore);
+    const docRef = doc(firestore, 'users', userId, 'presentations', presentationId);
+    const deletionRef = doc(firestore, 'users', userId, 'presentationDeletions', presentationId);
+    batch.set(deletionRef, {
+      id: presentationId,
+      userId,
+      deletedAt: new Date().toISOString()
+    });
+    batch.delete(docRef);
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE);
+  }
+}
+
+/** Saves an academic project, including nested research/document data, under its owner. */
+export async function saveAcademicProjectToCloud(userId: string, project: AcademicProject): Promise<void> {
+  const firestore = getCurrentFirestore(userId, 'academicProjects');
+  const currentUser = getSafeAuth()?.currentUser;
+  if (!currentUser?.emailVerified) throw new Error('FIRESTORE_VERIFIED_EMAIL_REQUIRED');
+  if (!project || !isSafeDocumentId(project.id)) throw new Error('FIRESTORE_INVALID_PROJECT_ID');
+
+  try {
+    // JSON round-tripping removes undefined values and rejects cyclic/non-JSON data.
+    const normalizedProject = JSON.parse(JSON.stringify(project)) as Record<string, unknown>;
+    const payload = { ...normalizedProject, userId };
+    assertDocumentSize(payload);
+    await setDoc(doc(firestore, 'users', userId, 'academicProjects', project.id), payload);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith('FIRESTORE_')) throw error;
+    handleFirestoreError(error, OperationType.WRITE);
+  }
+}
+
+/** Loads academic projects from the signed-in user's private subcollection. */
+export async function loadAcademicProjectsFromCloud(userId: string): Promise<AcademicProject[]> {
+  const firestore = getCurrentFirestore(userId, 'academicProjects');
+  try {
+    const snap = await getDocs(collection(firestore, 'users', userId, 'academicProjects'));
+    const projects: AcademicProject[] = [];
+    snap.forEach(docSnap => {
+      const data = docSnap.data() as AcademicProject & { userId?: string };
+      if (
+        data &&
+        data.userId === userId &&
+        data.id === docSnap.id &&
+        isSafeDocumentId(docSnap.id) &&
+        Array.isArray(data.sources) &&
+        Array.isArray(data.evidenceList) &&
+        Array.isArray(data.claims) &&
+        Array.isArray(data.citations)
+      ) {
+        const projectData: Record<string, unknown> = { ...data };
+        delete projectData['userId'];
+        projects.push(projectData as unknown as AcademicProject);
+      }
+    });
+    return projects;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST);
+  }
+}
+
+/** Deletes an academic project only from the authenticated owner's collection. */
+export async function deleteAcademicProjectFromCloud(userId: string, projectId: string): Promise<void> {
+  const firestore = getCurrentFirestore(userId, 'academicProjects');
+  if (!isSafeDocumentId(projectId)) throw new Error('FIRESTORE_INVALID_PROJECT_ID');
+  try {
+    await deleteDoc(doc(firestore, 'users', userId, 'academicProjects', projectId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE);
+  }
+}
+
+/** Billing and quota preferences are server-managed only; client writes are blocked. */
 export async function savePreferencesToCloud(userId: string, prefs: UserPreferences): Promise<void> {
   void userId;
   void prefs;
   throw new Error('CLIENT_PREFERENCES_WRITE_FORBIDDEN: Billing and quota fields are managed by the server.');
 }
 
-/**
- * Loads user preferences from cloud (read-only)
- */
+/** Loads user preferences from cloud (read-only). */
 export async function loadPreferencesFromCloud(userId: string): Promise<UserPreferences | null> {
   const firestore = db || getSafeFirestore();
   if (!firestore || !userId) return null;
-  const path = `users/${userId}/preferences/config`;
+  assertUserDocumentAccess(userId);
   try {
     const docRef = doc(firestore, 'users', userId, 'preferences', 'config');
     const snap = await getDoc(docRef);
-    if (snap.exists()) {
-      return snap.data() as UserPreferences;
-    }
+    if (snap.exists()) return snap.data() as UserPreferences;
     return null;
   } catch (error) {
-    handleFirestoreError(error, OperationType.GET, path);
+    handleFirestoreError(error, OperationType.GET);
   }
 }
 
@@ -264,6 +392,26 @@ export class CloudDbService {
   async deletePresentation(userId: string, presentationId: string): Promise<void> {
     if (!this.isBrowser) return;
     return deletePresentationFromCloud(userId, presentationId);
+  }
+
+  async loadPresentationDeletions(userId: string): Promise<FirebasePresentationDeletion[]> {
+    if (!this.isBrowser) return [];
+    return loadPresentationDeletionsFromCloud(userId);
+  }
+
+  async saveAcademicProject(userId: string, project: AcademicProject): Promise<void> {
+    if (!this.isBrowser) return;
+    return saveAcademicProjectToCloud(userId, project);
+  }
+
+  async loadAcademicProjects(userId: string): Promise<AcademicProject[]> {
+    if (!this.isBrowser) return [];
+    return loadAcademicProjectsFromCloud(userId);
+  }
+
+  async deleteAcademicProject(userId: string, projectId: string): Promise<void> {
+    if (!this.isBrowser) return;
+    return deleteAcademicProjectFromCloud(userId, projectId);
   }
 
   async savePreferences(userId: string, prefs: UserPreferences): Promise<void> {

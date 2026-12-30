@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import {
+  PresentationOutputValidationError,
+  validateGeneratedPresentationOutput
+} from './presentation-output-validation.util';
+
+function makeSlide(slideNumber: number, title = 'Slide ' + slideNumber): Record<string, unknown> {
+  return {
+    slideNumber,
+    title,
+    subtitle: slideNumber === 2 ? 'سوپاس و پرسیار و وەڵام' : undefined,
+    points: ['یەکەم خاڵی زانستی', 'دووەم خاڵی زانستی'],
+    speakerNotes: 'ئەمە وتەی پێشکەشکاری زانستییە بۆ ڕوونکردنەوەی ناوەڕۆک.',
+    visualSuggestion: 'هێڵکارییەکی ڕوون و پەیوەندیدار بە بابەتەکە',
+    visualLayout: 'bento-grid',
+    sources: ['سەرچاوەی ڕاستەقینەی A', 'سەرچاوەی ساختەی B']
+  };
+}
+
+function makePresentation() {
+  return { title: 'ناونیشانی تاقیکردنەوە', slides: [makeSlide(1), makeSlide(2)] };
+}
+
+describe('generated presentation output validation', () => {
+  it('accepts exact slide counts and retains canonical user-supplied source records', () => {
+    const result = validateGeneratedPresentationOutput(
+      makePresentation(),
+      2,
+      ['سەرچاوەی ڕاستەقینەی A']
+    );
+
+    expect(result.slides).toHaveLength(2);
+    expect(result.slides[0]['sources']).toEqual(['سەرچاوەی ڕاستەقینەی A']);
+    expect(result.slides[1]['slideNumber']).toBe(2);
+  });
+
+  it('rejects a response whose number of slides differs from the requested count', () => {
+    expect(() => validateGeneratedPresentationOutput(makePresentation(), 3)).toThrow(
+      PresentationOutputValidationError
+    );
+  });
+
+  it('rejects invalid slide numbering', () => {
+    const payload = makePresentation();
+    payload.slides[1] = makeSlide(4);
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/ڕیزبەندی/);
+  });
+
+  it('rejects slides missing speaker notes or containing too few points', () => {
+    const payload = makePresentation();
+    payload.slides[0]['speakerNotes'] = '';
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/وتەی پێشکەشکاری/);
+
+    payload.slides[0]['speakerNotes'] = 'وتەی پێشکەشکار';
+    payload.slides[0]['points'] = ['تەنها یەک خاڵ'];
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/٢ تا ٦/);
+  });
+
+  it('requires a closing Q&A or gratitude slide', () => {
+    const payload = makePresentation();
+    payload.slides[1] = makeSlide(2, 'کۆتایی و پوختە');
+    payload.slides[1]['subtitle'] = 'پوختەی بابەت';
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/سلایدی کۆتایی/);
+  });
+
+  it('rejects unsupported visual layout names', () => {
+    const payload = makePresentation();
+    payload.slides[0]['visualLayout'] = 'unknown-layout';
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/شێوازی دیزاین/);
+  });
+
+  it('drops untrusted model-only fields and limits oversized text', () => {
+    const payload = makePresentation();
+    payload.slides[0]['systemPrompt'] = 'leak';
+    payload.slides[0]['points'] = ['پ'.repeat(900), 'خاڵی دووەم'];
+
+    const result = validateGeneratedPresentationOutput(payload, 2);
+    const slide = result.slides[0];
+    expect(slide['systemPrompt']).toBeUndefined();
+    expect((slide['points'] as string[])[0]).toHaveLength(500);
+  });
+
+  it('rejects percentage claims when the request contains no verified numeric dataset', () => {
+    const payload = makePresentation();
+    payload.slides[0]['points'] = ['٨٧٪ لە خوێندکاران سەرکەوتوون', 'دووەم خاڵی زانستی'];
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/ڕێژەی سەدی/);
+
+    const yearOnlyPayload = makePresentation();
+    yearOnlyPayload.slides[0]['points'] = ['توێژینەوەکە لە ساڵی ٢٠٢٤ ئەنجام دراوە', 'دووەم خاڵی زانستی'];
+    expect(validateGeneratedPresentationOutput(yearOnlyPayload, 2).slides).toHaveLength(2);
+  });
+
+  it('rejects malformed comparison tables and strips unsupported generated statistics', () => {
+    const payload = makePresentation();
+    payload.slides[0]['comparisonTable'] = { headers: ['A', 'B'], rows: [['one']] };
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/خشتەی بەراورد/);
+
+    const secondPayload = makePresentation();
+    secondPayload.slides[0]['dataStats'] = [
+      { label: 'Metric A', value: '87.4%' },
+      { label: 'Metric B', value: '92.1%' }
+    ];
+    secondPayload.slides[0]['visualLayout'] = 'stat-kpi-dashboard';
+
+    const result = validateGeneratedPresentationOutput(secondPayload, 2);
+    expect(result.slides[0]['dataStats']).toBeUndefined();
+    expect(result.slides[0]['visualLayout']).toBe('bento-grid');
+  });
+});

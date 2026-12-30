@@ -28,14 +28,20 @@ export function formatSuggestedMinutes(totalSeconds: number): string {
   return `${formatted} خولەک`;
 }
 
-export function getSavedTimingSettings(presentation: Presentation | null): TimingSettings {
+export function getSavedTimingSettings(
+  presentation: Presentation | null,
+  userId?: string | null
+): TimingSettings {
   const slideCount = Array.isArray(presentation?.slides) ? presentation.slides.length : 0;
   const defaultTotal = presentation ? Math.max(5, slideCount * 2) : 15;
   if (typeof window === 'undefined' || !presentation?.id) {
     return { totalMinutes: defaultTotal, qaBufferMinutes: 0 };
   }
   try {
-    const raw = localStorage.getItem(`${STORAGE_KEYS.TIMING_PREFIX}${presentation.id}`);
+    const key = `${STORAGE_KEYS.TIMING_PREFIX}${userId || 'guest'}_${presentation.id}`;
+    let raw = localStorage.getItem(key);
+    // Migrate old unscoped entries into guest mode only.
+    if (!raw && !userId) raw = localStorage.getItem(`${STORAGE_KEYS.TIMING_PREFIX}${presentation.id}`);
     if (!raw) return { totalMinutes: defaultTotal, qaBufferMinutes: 0 };
     const parsed = JSON.parse(raw) as { totalMinutes?: number; qaBufferMinutes?: number };
     const totalMinutes = typeof parsed.totalMinutes === 'number' && Number.isFinite(parsed.totalMinutes)
@@ -53,14 +59,15 @@ export function getSavedTimingSettings(presentation: Presentation | null): Timin
 export function saveTimingSettings(
   presentationId: string,
   totalMinutes: number,
-  qaBufferMinutes: number
+  qaBufferMinutes: number,
+  userId?: string | null
 ): void {
   if (typeof window !== 'undefined' && presentationId) {
     const safeTotal = Number.isFinite(totalMinutes) ? Math.max(3, Math.min(120, Math.round(totalMinutes))) : 15;
     const safeBuffer = Number.isFinite(qaBufferMinutes) ? Math.max(0, Math.min(safeTotal - 1, Math.round(qaBufferMinutes))) : 0;
     try {
       localStorage.setItem(
-        `${STORAGE_KEYS.TIMING_PREFIX}${presentationId}`,
+        `${STORAGE_KEYS.TIMING_PREFIX}${userId || 'guest'}_${presentationId}`,
         JSON.stringify({ totalMinutes: safeTotal, qaBufferMinutes: safeBuffer })
       );
     } catch {
@@ -120,10 +127,11 @@ function buildPointTimings(points: string[], slideAllocatedSeconds: number): Poi
 export function buildPresentationTimingSchedule(
   presentation: Presentation | null,
   requestedMinutes?: number,
-  requestedQaBufferMinutes?: number
+  requestedQaBufferMinutes?: number,
+  userId?: string | null
 ): PresentationTimingSchedule {
   const slides = presentation?.slides || [];
-  const saved = getSavedTimingSettings(presentation);
+  const saved = getSavedTimingSettings(presentation, userId);
   const rawTotal = requestedMinutes ?? saved.totalMinutes;
   const totalTargetMinutes = Math.max(3, Math.min(120, Math.round(Number.isFinite(rawTotal) ? rawTotal : 15)));
 

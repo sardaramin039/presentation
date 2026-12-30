@@ -1,138 +1,182 @@
 /**
- * Secure Data Protection Utility (AES-256-GCM Cryptography)
- * Replaces insecure XOR/Base64 pseudo-encryption with Web Crypto API standards.
+ * Secure Data Protection Utility (AES-256-GCM with PBKDF2-SHA-256).
+ * A caller-supplied secret is mandatory. No application-wide key is embedded.
  */
 
 export interface EncryptedDataPayload {
-  ciphertext: string; // Base64 encoded ciphertext
-  iv: string;         // Base64 encoded 12-byte initialization vector
-  algorithm: string;  // AES-GCM
+  ciphertext: string;
+  iv: string;
+  salt: string;
+  iterations: number;
+  algorithm: 'AES-256-GCM';
 }
 
 export class SecureStorageUtils {
   private static readonly ALGORITHM_NAME = 'AES-GCM';
   private static readonly KEY_LENGTH = 256;
   private static readonly IV_BYTE_LENGTH = 12;
+  private static readonly SALT_BYTE_LENGTH = 16;
+  private static readonly PBKDF2_ITERATIONS = 310_000;
+  private static readonly MIN_SECRET_LENGTH = 16;
+  private static readonly MAX_SECRET_LENGTH = 1024;
+  private static readonly MIN_ALLOWED_ITERATIONS = 100_000;
+  private static readonly MAX_ALLOWED_ITERATIONS = 1_000_000;
 
-  /**
-   * Generates a 256-bit CryptoKey using Web Crypto API or derives from secret passphrase
-   */
-  private static async deriveKey(passphrase = 'KurdishAI-Studio-SecureKey-2026'): Promise<CryptoKey> {
-    if (typeof globalThis.crypto === 'undefined' || !globalThis.crypto.subtle) {
-      throw new Error('Web Crypto API is not available in this environment');
+  private static validateSecret(secret: string): void {
+    if (
+      typeof secret !== 'string' ||
+      secret.length < this.MIN_SECRET_LENGTH ||
+      secret.length > this.MAX_SECRET_LENGTH
+    ) {
+      throw new Error('A caller-supplied secret of 16 to 1024 characters is required.');
     }
-    const encoder = new TextEncoder();
-    const keyData = encoder.encode(passphrase);
-    const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', keyData);
+  }
 
-    return await crypto.subtle.importKey(
+  private static async deriveKey(
+    passphrase: string,
+    salt: Uint8Array,
+    iterations: number
+  ): Promise<CryptoKey> {
+    if (typeof globalThis.crypto === 'undefined' || !globalThis.crypto.subtle) {
+      throw new Error('Web Crypto API is not available in this environment.');
+    }
+    this.validateSecret(passphrase);
+    if (salt.byteLength !== this.SALT_BYTE_LENGTH) {
+      throw new Error('Invalid encryption salt.');
+    }
+    if (
+      !Number.isSafeInteger(iterations) ||
+      iterations < this.MIN_ALLOWED_ITERATIONS ||
+      iterations > this.MAX_ALLOWED_ITERATIONS
+    ) {
+      throw new Error('Invalid PBKDF2 iteration count.');
+    }
+
+    const encoder = new TextEncoder();
+    const material = await globalThis.crypto.subtle.importKey(
       'raw',
-      hashBuffer,
+      encoder.encode(passphrase),
+      'PBKDF2',
+      false,
+      ['deriveKey']
+    );
+
+    return globalThis.crypto.subtle.deriveKey(
+      {
+        name: 'PBKDF2',
+        salt: salt as unknown as BufferSource,
+        iterations,
+        hash: 'SHA-256'
+      },
+      material,
       { name: this.ALGORITHM_NAME, length: this.KEY_LENGTH },
       false,
       ['encrypt', 'decrypt']
     );
   }
 
-  /**
-   * Encrypts plaintext string using AES-256-GCM with a fresh 12-byte random IV
-   */
-  public static async encrypt(plainText: string, customSecret?: string): Promise<EncryptedDataPayload> {
-    if (!plainText) {
-      throw new Error('Plaintext string is required for encryption');
+  /** Encrypts using a fresh 16-byte salt and 12-byte GCM nonce. */
+  public static async encrypt(
+    plainText: string,
+    customSecret: string
+  ): Promise<EncryptedDataPayload> {
+    if (typeof plainText !== 'string' || !plainText) {
+      throw new Error('Plaintext string is required for encryption.');
+    }
+    this.validateSecret(customSecret);
+
+    const cryptoApi = globalThis.crypto;
+    if (typeof cryptoApi === 'undefined' || !cryptoApi.subtle) {
+      throw new Error('Web Crypto API is not available in this environment.');
     }
 
-    const encoder = new TextEncoder();
-    const dataBytes = encoder.encode(plainText);
-    const ivBytes = crypto.getRandomValues(new Uint8Array(this.IV_BYTE_LENGTH));
-
-    const key = await this.deriveKey(customSecret);
-    const encryptedBuffer = await crypto.subtle.encrypt(
+    const saltBytes = cryptoApi.getRandomValues(new Uint8Array(this.SALT_BYTE_LENGTH));
+    const ivBytes = cryptoApi.getRandomValues(new Uint8Array(this.IV_BYTE_LENGTH));
+    const key = await this.deriveKey(customSecret, saltBytes, this.PBKDF2_ITERATIONS);
+    const encryptedBuffer = await cryptoApi.subtle.encrypt(
       { name: this.ALGORITHM_NAME, iv: ivBytes as unknown as BufferSource },
       key,
-      dataBytes
+      new TextEncoder().encode(plainText)
     );
 
-    const ciphertext = this.arrayBufferToBase64(encryptedBuffer);
-    const iv = this.uint8ArrayToBase64(ivBytes);
-
     return {
-      ciphertext,
-      iv,
+      ciphertext: this.arrayBufferToBase64(encryptedBuffer),
+      iv: this.uint8ArrayToBase64(ivBytes),
+      salt: this.uint8ArrayToBase64(saltBytes),
+      iterations: this.PBKDF2_ITERATIONS,
       algorithm: 'AES-256-GCM'
     };
   }
 
-  /**
-   * Decrypts AES-256-GCM ciphertext payload
-   */
-  public static async decrypt(payload: EncryptedDataPayload, customSecret?: string): Promise<string> {
-    if (!payload || !payload.ciphertext || !payload.iv) {
-      throw new Error('Invalid encrypted payload provided for decryption');
+  /** Decrypts only versioned payloads that contain a salt and bounded KDF cost. */
+  public static async decrypt(
+    payload: EncryptedDataPayload,
+    customSecret: string
+  ): Promise<string> {
+    if (
+      !payload ||
+      typeof payload.ciphertext !== 'string' ||
+      !payload.ciphertext ||
+      typeof payload.iv !== 'string' ||
+      typeof payload.salt !== 'string' ||
+      payload.algorithm !== 'AES-256-GCM'
+    ) {
+      throw new Error('Invalid or unsupported encrypted payload.');
     }
+    this.validateSecret(customSecret);
 
-    if (payload.algorithm && payload.algorithm !== 'AES-256-GCM') {
-      throw new Error(`Unsupported encryption algorithm: ${payload.algorithm}`);
-    }
-
-    const encryptedBuffer = this.base64ToArrayBuffer(payload.ciphertext);
     const ivBytes = this.base64ToUint8Array(payload.iv);
+    const saltBytes = this.base64ToUint8Array(payload.salt);
+    if (ivBytes.byteLength !== this.IV_BYTE_LENGTH || saltBytes.byteLength !== this.SALT_BYTE_LENGTH) {
+      throw new Error('Invalid encryption nonce or salt length.');
+    }
 
-    const key = await this.deriveKey(customSecret);
-    const decryptedBuffer = await crypto.subtle.decrypt(
+    const key = await this.deriveKey(customSecret, saltBytes, payload.iterations);
+    const decryptedBuffer = await globalThis.crypto.subtle.decrypt(
       { name: this.ALGORITHM_NAME, iv: ivBytes as unknown as BufferSource },
       key,
-      encryptedBuffer
+      this.base64ToArrayBuffer(payload.ciphertext)
     );
 
-    const decoder = new TextDecoder();
-    return decoder.decode(decryptedBuffer);
+    return new TextDecoder().decode(decryptedBuffer);
   }
 
-  /**
-   * Encrypts and persists a JSON-serializable item to localStorage
-   */
-  public static async saveSecureItem(key: string, data: unknown, customSecret?: string): Promise<void> {
+  /** Persists encrypted JSON. Failures are surfaced rather than silently ignored. */
+  public static async saveSecureItem(
+    key: string,
+    data: unknown,
+    customSecret: string
+  ): Promise<void> {
     if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
-    try {
-      const jsonStr = JSON.stringify(data);
-      const encrypted = await this.encrypt(jsonStr, customSecret);
-      localStorage.setItem(key, JSON.stringify(encrypted));
-    } catch (err) {
-      console.warn('SecureStorageUtils: Failed to save encrypted item', err);
-    }
+    if (!key || typeof key !== 'string') throw new Error('A storage key is required.');
+
+    const jsonStr = JSON.stringify(data);
+    if (typeof jsonStr !== 'string') throw new Error('The value is not JSON serializable.');
+    const encrypted = await this.encrypt(jsonStr, customSecret);
+    localStorage.setItem(key, JSON.stringify(encrypted));
   }
 
-  /**
-   * Retrieves and decrypts a persisted item from localStorage
-   */
-  public static async getSecureItem<T>(key: string, customSecret?: string): Promise<T | null> {
+  /** Returns null when an item does not exist; authentication/decryption errors are not hidden. */
+  public static async getSecureItem<T>(
+    key: string,
+    customSecret: string
+  ): Promise<T | null> {
     if (typeof window === 'undefined' || typeof localStorage === 'undefined') return null;
-    try {
-      const raw = localStorage.getItem(key);
-      if (!raw) return null;
-      const payload: EncryptedDataPayload = JSON.parse(raw);
-      const decryptedStr = await this.decrypt(payload, customSecret);
-      return JSON.parse(decryptedStr) as T;
-    } catch (err) {
-      console.warn('SecureStorageUtils: Failed to read encrypted item', err);
-      return null;
-    }
+    if (!key || typeof key !== 'string') throw new Error('A storage key is required.');
+
+    const raw = localStorage.getItem(key);
+    if (!raw) return null;
+    const payload: EncryptedDataPayload = JSON.parse(raw);
+    const decryptedStr = await this.decrypt(payload, customSecret);
+    return JSON.parse(decryptedStr) as T;
   }
 
-  /**
-   * Safely clears an item from localStorage
-   */
   public static clearSecureItem(key: string): void {
     if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
-    try {
-      localStorage.removeItem(key);
-    } catch (err) {
-      console.warn('SecureStorageUtils: Failed to remove item', err);
-    }
+    if (!key || typeof key !== 'string') throw new Error('A storage key is required.');
+    localStorage.removeItem(key);
   }
 
-  // --- Helper Conversion Methods ---
   private static arrayBufferToBase64(buffer: ArrayBuffer): string {
     return this.uint8ArrayToBase64(new Uint8Array(buffer));
   }

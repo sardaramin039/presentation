@@ -1,29 +1,12 @@
-import { Injectable, InjectionToken, inject } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { Source, SourceMetadata, ResearchSearchResult, ProviderError } from '../../models/research.model';
+import { RESEARCH_SOURCE_PROVIDERS } from './registry-provider-contracts';
+import type { ResearchSourceProvider, SearchOptions } from './registry-provider-contracts';
+export { RESEARCH_SOURCE_PROVIDERS } from './registry-provider-contracts';
+export type { ResearchSourceProvider, SearchOptions } from './registry-provider-contracts';
 import { DuplicateDetectionService } from '../validation/duplicate-detection.service';
 import { SourceMergingService } from './source-merging.service';
 import { SourceVerificationService } from './source-verification.service';
-
-export interface SearchOptions {
-  limit?: number;
-  page?: number;
-  sourceType?: string;
-  yearStart?: number;
-  yearEnd?: number;
-  language?: string;
-  autoVerify?: boolean;
-}
-
-export interface ResearchSourceProvider {
-  readonly providerName: string;
-  search(query: string, options?: SearchOptions): Promise<Source[]>;
-  getSource(id: string): Promise<Source | null>;
-  getMetadata(id: string): Promise<SourceMetadata | null>;
-}
-
-export const RESEARCH_SOURCE_PROVIDERS = new InjectionToken<ResearchSourceProvider[]>(
-  'RESEARCH_SOURCE_PROVIDERS'
-);
 
 @Injectable({
   providedIn: 'root'
@@ -76,35 +59,40 @@ export class SourceDiscoveryService {
     const limit = options?.limit || 10;
     const page = options?.page || 1;
 
+    if (this.providers.length === 0) {
+      return {
+        query: cleanQuery,
+        providersUsed: [],
+        results: [],
+        totalKnownResults: 0,
+        pagination: { page, limit, totalPages: 0, hasMore: false },
+        providerErrors: [{ providerName: 'Registry configuration', errorMessage: 'No academic registry providers are registered.' }],
+        retrievedAt: now
+      };
+    }
+
     const providersUsed: string[] = [];
     const providerErrors: ProviderError[] = [];
-    const rawSourcesByProvider: Source[][] = [];
+    let flatSources: Source[] = [];
 
-    // Query all registered providers in parallel with isolated error boundaries
-    const fetchPromises = this.providers.map(async provider => {
+    // Prefer the primary low-cost registry. Only call the fallback registry when
+    // the primary provider fails or returns no matching records.
+    for (const provider of this.providers) {
       try {
         const results = await provider.search(cleanQuery, { ...options, limit });
         providersUsed.push(provider.providerName);
-        return { providerName: provider.providerName, results, error: null };
+        if (results.length > 0) {
+          flatSources = results;
+          break;
+        }
       } catch (err: unknown) {
         const errorMsg = err instanceof Error ? err.message : String(err);
         providerErrors.push({
           providerName: provider.providerName,
           errorMessage: errorMsg
         });
-        return { providerName: provider.providerName, results: [], error: errorMsg };
-      }
-    });
-
-    const settled = await Promise.all(fetchPromises);
-
-    for (const res of settled) {
-      if (res.results && res.results.length > 0) {
-        rawSourcesByProvider.push(res.results);
       }
     }
-
-    const flatSources = rawSourcesByProvider.flat();
 
     // Deduplicate and Merge duplicates across providers
     const mergedSources = this.deduplicateAndMerge(flatSources);
@@ -120,7 +108,12 @@ export class SourceDiscoveryService {
             ...source.metadata,
             verificationStatus: verificationRes.status
           },
-          verificationResult: verificationRes
+          verificationResult: verificationRes,
+          provenance: {
+            ...source.provenance,
+            verificationTimestamp: verificationRes.verifiedAt,
+            verificationProvider: verificationRes.verificationProvider
+          }
         });
       } else {
         verifiedSources.push(source);
@@ -154,7 +147,12 @@ export class SourceDiscoveryService {
         return {
           ...source,
           metadata: { ...source.metadata, verificationStatus: vRes.status },
-          verificationResult: vRes
+          verificationResult: vRes,
+          provenance: {
+            ...source.provenance,
+            verificationTimestamp: vRes.verifiedAt,
+            verificationProvider: vRes.verificationProvider
+          }
         };
       }
       return null;

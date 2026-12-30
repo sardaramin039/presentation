@@ -12,7 +12,47 @@ const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
 
 const app = express();
-const angularApp = new AngularNodeAppEngine();
+// Do not trust client-supplied X-Forwarded-For values for quota identity.
+// If deployment requires proxy awareness, configure an explicit trusted proxy range.
+app.set('trust proxy', false);
+function resolveSsrAllowedHosts(): string[] {
+  const allowedHosts = new Set(
+    (process.env['NG_ALLOWED_HOSTS'] || '')
+      .split(',')
+      .map(host => host.trim())
+      .filter(Boolean)
+  );
+
+  const appUrl = process.env['APP_URL']?.trim();
+  if (appUrl) {
+    let parsedAppUrl: URL;
+    try {
+      parsedAppUrl = new URL(appUrl);
+    } catch {
+      throw new Error('APP_URL must be a valid absolute HTTP(S) URL for SSR host validation.');
+    }
+
+    if (!['http:', 'https:'].includes(parsedAppUrl.protocol)) {
+      throw new Error('APP_URL must use HTTP or HTTPS for SSR host validation.');
+    }
+    allowedHosts.add(parsedAppUrl.host);
+  } else if (process.env['NODE_ENV'] !== 'production') {
+    // Local development and automated E2E only. Production must explicitly
+    // configure APP_URL or NG_ALLOWED_HOSTS; never accept arbitrary Host values.
+    allowedHosts.add('localhost');
+    allowedHosts.add('127.0.0.1');
+  }
+
+  if (allowedHosts.size === 0) {
+    throw new Error('SSR host allowlist is empty. Configure APP_URL or NG_ALLOWED_HOSTS.');
+  }
+
+  return [...allowedHosts];
+}
+
+const angularApp = new AngularNodeAppEngine({
+  allowedHosts: resolveSsrAllowedHosts()
+});
 
 // سنووردارکردنی قەبارەی JSON بۆ ڕێگری لە هێرشی DoS
 app.use(express.json({ limit: '2mb' }));
