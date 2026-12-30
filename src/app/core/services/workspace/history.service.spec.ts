@@ -29,9 +29,9 @@ describe('HistoryService cloud presentation sync', () => {
 
   beforeEach(() => {
     vi.useFakeTimers();
-    cloudDb.savePresentation.mockReset().mockResolvedValue();
+    cloudDb.savePresentation.mockReset().mockResolvedValue(undefined);
     cloudDb.loadPresentations.mockReset().mockResolvedValue([]);
-    cloudDb.deletePresentation.mockReset().mockResolvedValue();
+    cloudDb.deletePresentation.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
         HistoryService,
