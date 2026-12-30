@@ -121,6 +121,7 @@ export interface AutosaveState {
   slideTheme: SlideTheme;
   exportTheme: ExportTheme;
   transitionStyle: TransitionStyle;
+  savedAt?: string;
 }
 
 // ==========================================
