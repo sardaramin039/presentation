@@ -1,14 +1,34 @@
-import { Injectable } from '@angular/core';
-import { Presentation } from '../../models/presentation.model';
+import { Injectable, inject, signal } from '@angular/core';
+import { Presentation, SlideTheme, ExportTheme, TransitionStyle } from '../../models/presentation.model';
 import { STORAGE_KEYS } from '../../constants/app.constants';
+import { CloudDbService, FirebasePresentation } from './cloud-db.service';
+
+export type PresentationCloudSyncState = 'idle' | 'pending' | 'synced' | 'error';
 
 @Injectable({
   providedIn: 'root'
 })
 export class HistoryService {
-  
+  private readonly cloudDb = inject(CloudDbService);
+  private activeCloudUserId: string | null = null;
+  private readonly pendingCloudSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly inFlightCloudSaves = new Map<string, Promise<void>>();
+
+  readonly cloudSyncState = signal<PresentationCloudSyncState>('idle');
+
   private getStorageKey(userId?: string | null): string {
     return userId ? `${STORAGE_KEYS.HISTORY}_${userId}` : `${STORAGE_KEYS.HISTORY}_guest`;
+  }
+
+  setActiveCloudUser(userId: string | null): void {
+    this.activeCloudUserId = userId;
+    for (const [key, timer] of this.pendingCloudSaveTimers) {
+      if (!userId || !key.startsWith(`${userId}:`)) {
+        clearTimeout(timer);
+        this.pendingCloudSaveTimers.delete(key);
+      }
+    }
+    this.cloudSyncState.set('idle');
   }
 
   loadHistory(userId?: string | null): Presentation[] {
@@ -17,22 +37,32 @@ export class HistoryService {
       const key = this.getStorageKey(userId);
       const stored = localStorage.getItem(key);
       if (stored) {
-        const parsed = JSON.parse(stored);
+        const parsed: unknown = JSON.parse(stored);
         if (Array.isArray(parsed)) {
           return parsed.filter(
-            (item): item is Presentation => Boolean(item && typeof item === 'object' && typeof item.id === 'string' && Array.isArray(item.slides))
+            (item): item is Presentation => Boolean(
+              item &&
+              typeof item === 'object' &&
+              typeof item.id === 'string' &&
+              Array.isArray(item.slides)
+            )
           );
         }
       }
-    } catch (e) {
-      console.error('Failed to parse history from localStorage', e);
+    } catch {
+      // Never log stored presentation content or user-specific data.
     }
     return [];
   }
 
+  replaceHistory(history: Presentation[], userId?: string | null): void {
+    this.persistHistory(history.slice(0, 10), userId);
+  }
+
   saveToHistory(history: Presentation[], pres: Presentation, userId?: string | null): Presentation[] {
     if (!pres || !pres.id) return history;
-    const updatedHistory = [pres, ...history.filter(h => h.id !== pres.id)].slice(0, 10);
+    const snapshot = { ...pres, updatedAt: new Date().toISOString() };
+    const updatedHistory = [snapshot, ...history.filter(h => h.id !== pres.id)].slice(0, 10);
     this.persistHistory(updatedHistory, userId);
     return updatedHistory;
   }
@@ -41,9 +71,12 @@ export class HistoryService {
     if (!updatedPres || !updatedPres.id) return history;
     let clone: Presentation;
     try {
-      clone = JSON.parse(JSON.stringify(updatedPres)) as Presentation;
+      clone = JSON.parse(JSON.stringify({
+        ...updatedPres,
+        updatedAt: new Date().toISOString()
+      })) as Presentation;
     } catch {
-      clone = { ...updatedPres };
+      clone = { ...updatedPres, updatedAt: new Date().toISOString() };
     }
     const idx = history.findIndex(h => h.id === updatedPres.id);
     let updatedHistory: Presentation[];
@@ -63,13 +96,121 @@ export class HistoryService {
     return updatedHistory;
   }
 
-  private persistHistory(history: Presentation[], userId?: string | null) {
+  async loadCloudPresentations(userId: string): Promise<FirebasePresentation[]> {
+    if (this.activeCloudUserId !== userId) throw new Error('CLOUD_USER_CONTEXT_CHANGED');
+    try {
+      const presentations = await this.cloudDb.loadPresentations(userId);
+      if (this.activeCloudUserId === userId) this.cloudSyncState.set('synced');
+      return presentations;
+    } catch (error) {
+      if (this.activeCloudUserId === userId) this.cloudSyncState.set('error');
+      throw error;
+    }
+  }
+
+  queueCloudSave(
+    userId: string | null,
+    presentation: Presentation,
+    metadata: {
+      slideTheme: SlideTheme;
+      exportTheme: ExportTheme;
+      transitionStyle: TransitionStyle;
+      executiveSummary?: string;
+    }
+  ): void {
+    if (
+      typeof window === 'undefined' ||
+      !userId ||
+      this.activeCloudUserId !== userId ||
+      !presentation?.id
+    ) return;
+
+    let snapshot: Presentation;
+    try {
+      snapshot = JSON.parse(JSON.stringify(presentation)) as Presentation;
+    } catch {
+      this.cloudSyncState.set('error');
+      return;
+    }
+
+    const key = `${userId}:${presentation.id}`;
+    const payload: FirebasePresentation = {
+      id: snapshot.id,
+      userId,
+      title: snapshot.title,
+      topic: snapshot.topic,
+      academicLevel: snapshot.academicLevel,
+      createdAt: snapshot.createdAt,
+      updatedAt: new Date().toISOString(),
+      slides: snapshot.slides,
+      ...(metadata.executiveSummary ? { executiveSummary: metadata.executiveSummary } : {}),
+      slideTheme: metadata.slideTheme,
+      exportTheme: metadata.exportTheme,
+      transitionStyle: metadata.transitionStyle,
+      ...(snapshot.annotations ? { annotations: snapshot.annotations } : {}),
+      ...(snapshot.verifiedReferences ? { verifiedReferences: snapshot.verifiedReferences } : {})
+    };
+
+    const existingTimer = this.pendingCloudSaveTimers.get(key);
+    if (existingTimer) clearTimeout(existingTimer);
+    this.cloudSyncState.set('pending');
+
+    const timer = setTimeout(() => {
+      this.pendingCloudSaveTimers.delete(key);
+      const previousSave = this.inFlightCloudSaves.get(key) || Promise.resolve();
+      const save = previousSave
+        .catch(() => undefined)
+        .then(() => this.cloudDb.savePresentation(userId, payload));
+      this.inFlightCloudSaves.set(key, save);
+
+      void save
+        .then(() => {
+          if (this.activeCloudUserId === userId) this.cloudSyncState.set('synced');
+        })
+        .catch(() => {
+          if (this.activeCloudUserId === userId) this.cloudSyncState.set('error');
+        })
+        .finally(() => {
+          if (this.inFlightCloudSaves.get(key) === save) {
+            this.inFlightCloudSaves.delete(key);
+          }
+        });
+    }, 1200);
+
+    this.pendingCloudSaveTimers.set(key, timer);
+  }
+
+  async deleteCloudPresentation(userId: string, presentationId: string): Promise<void> {
+    if (this.activeCloudUserId !== userId) throw new Error('CLOUD_USER_CONTEXT_CHANGED');
+    const key = `${userId}:${presentationId}`;
+    const timer = this.pendingCloudSaveTimers.get(key);
+    if (timer) {
+      clearTimeout(timer);
+      this.pendingCloudSaveTimers.delete(key);
+    }
+
+    const pendingSave = this.inFlightCloudSaves.get(key);
+    if (pendingSave) {
+      await pendingSave;
+      this.inFlightCloudSaves.delete(key);
+    }
+
+    try {
+      await this.cloudDb.deletePresentation(userId, presentationId);
+      if (this.activeCloudUserId === userId) this.cloudSyncState.set('synced');
+    } catch (error) {
+      if (this.activeCloudUserId === userId) this.cloudSyncState.set('error');
+      throw error;
+    }
+  }
+
+  private persistHistory(history: Presentation[], userId?: string | null): void {
     if (typeof window === 'undefined') return;
     try {
       const key = this.getStorageKey(userId);
       localStorage.setItem(key, JSON.stringify(history));
-    } catch (e) {
-      console.error('Failed to persist history to localStorage', e);
+    } catch {
+      // Storage may be unavailable in private browsing or hardened contexts.
     }
   }
 }
