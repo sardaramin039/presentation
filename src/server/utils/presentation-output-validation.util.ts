@@ -96,7 +96,6 @@ export function validateGeneratedPresentationOutput(
   const slides = raw['slides'];
   if (
     !Number.isInteger(expectedSlideCount) ||
-    expectedSlideCount < 3 ||
     expectedSlideCount > 15 ||
     !Array.isArray(slides) ||
     slides.length !== expectedSlideCount
