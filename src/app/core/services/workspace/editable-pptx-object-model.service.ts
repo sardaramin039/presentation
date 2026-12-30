@@ -891,8 +891,8 @@ export class EditablePptxObjectModelService {
         } else if (obj.type === 'table') {
           if (p.headers && p.rows) {
             const tableRows = [
-              p.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: 'Noto Sans Arabic', rtlMode: true, align: 'right' as const } })),
-              ...p.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: 'Noto Sans Arabic', rtlMode: true, align: 'right' as const } })))
+              p.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: 'Noto Sans Arabic', rtlMode: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(h), align: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(h) ? 'right' as const : 'left' as const } })),
+              ...p.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: 'Noto Sans Arabic', rtlMode: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(cell)), align: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(String(cell)) ? 'right' as const : 'left' as const } })))
             ];
             slide.addTable(tableRows, {
               x: `${p.xPct}%`,
