@@ -257,16 +257,17 @@ export class PdfExportService {
     return new Promise((resolve) => {
       const img = new Image();
       let settled = false;
-      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const timeout = setTimeout(() => {
+        settled = true;
+        resolve();
+      }, IMAGE_LOAD_TIMEOUT_MS);
 
       const finish = (): void => {
         if (settled) return;
         settled = true;
-        if (timeout !== undefined) clearTimeout(timeout);
+        clearTimeout(timeout);
         resolve();
       };
-
-      timeout = setTimeout(finish, IMAGE_LOAD_TIMEOUT_MS);
       img.onload = () => {
         if (settled) return;
         try {
