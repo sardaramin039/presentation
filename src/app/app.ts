@@ -768,18 +768,23 @@ export class AppComponent implements OnInit, OnDestroy {
     const slideTheme = this.presentationService.slideTheme();
     const exportTheme = this.presentationService.exportTheme();
     const executiveSummary = this.executiveSummary() || pres.executiveSummary || this.presentationService.getAssociatedSummary(pres.id);
+    const transitionStyle = pres.transitionStyle || 'fade';
+    const presentationSnapshot: Presentation = {
+      ...pres,
+      ...(executiveSummary ? { executiveSummary } : {})
+    };
 
     this.autosaveService.saveDraft(
-      pres,
+      presentationSnapshot,
       slideTheme,
       exportTheme,
-      'fade',
+      transitionStyle,
       user?.uid
     );
-    this.historyService.queueCloudSave(user?.uid ?? null, pres, {
+    this.historyService.queueCloudSave(user?.uid ?? null, presentationSnapshot, {
       slideTheme,
       exportTheme,
-      transitionStyle: 'fade',
+      transitionStyle,
       ...(executiveSummary ? { executiveSummary } : {})
     });
   }
