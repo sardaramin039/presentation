@@ -27,7 +27,7 @@ function readStoredZipEntries(zip: Uint8Array): Map<string, string> {
 }
 
 function readDocumentText(documentXml: string): string {
-  return [...documentXml.matchAll(/<w:t xml:space="preserve">([\\s\\S]*?)<\\/w:t>/g)]
+  return [...documentXml.matchAll(/<w:t xml:space="preserve">(.*?)<\/w:t>/g)]
     .map(match => (match[1] || '')
       .replace(/&lt;/g, '<')
       .replace(/&gt;/g, '>')
@@ -110,7 +110,7 @@ describe('presenter script DOCX generator', () => {
     }]);
     const entries = readStoredZipEntries(buildPresenterScriptDocx(presentation));
     const document = entries.get('word/document.xml') || '';
-    const englishRun = [...document.matchAll(/<w:r>[\\s\\S]*?<\\/w:r>/g)]
+    const englishRun = [...document.matchAll(/<w:r>.*?<\/w:r>/g)
       .map(match => match[0])
       .find(run => run.includes('English 2026'));
 
