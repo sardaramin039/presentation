@@ -170,6 +170,11 @@ export function validateSlideRefinementOutput(
 
   if (!title || points.length === 0 || !speakerNotes || !visualSuggestion) return null;
 
+  const closingSlide = /سوپاس|پرسیار\\s*و\\s*وەڵام|q\\s*&\\s*a|گفتوگۆی\\s*کۆتایی/i.test(title + ' ' + subtitle);
+  const minimumSpeakerWords = closingSlide ? 60 : original.slideNumber === 1 ? 40 : 80;
+  const speakerWordCount = speakerNotes.split(/\\s+/u).filter(Boolean).length;
+  if (speakerWordCount < minimumSpeakerWords) return null;
+
   return {
     slideNumber: original.slideNumber,
     title,
