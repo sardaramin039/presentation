@@ -31,6 +31,7 @@ export interface EditablePptxObject {
     fillHex?: string;
     borderHex?: string;
     chartType?: string;
+    chartTitle?: string;
     labels?: string[];
     series?: { name: string; values: number[] }[];
     headers?: string[];
@@ -339,6 +340,7 @@ export class EditablePptxObjectModelService {
             wPct: 90,
             hPct: 36,
             chartType: supportedChartType,
+            chartTitle: chart.title,
             labels: chart.labels,
             series: chart.datasets.map(dataset => ({
               name: dataset.label,
