@@ -43,6 +43,11 @@ describe('PptxExportFidelityService', () => {
     expect(repaired.slides[0].objects[0].properties.fontFace).toBe('Noto Sans Arabic');
   });
 
+  it('keeps English-only text left-to-right even in an RTL-first presentation', () => {
+    const repaired = service.validateAndRepair(makeModel('Noto Sans Arabic', true, 'An English-only paragraph'));
+    expect(repaired.slides[0].objects[0].properties.rtl).toBe(false);
+  });
+
   it('marks Arabic-script text as right-to-left while retaining mixed-script text', () => {
     const repaired = service.validateAndRepair(makeModel('Noto Sans Arabic', false, 'Kurdish کوردی and English'));
     expect(repaired.slides[0].objects[0].properties.rtl).toBe(true);
