@@ -18,7 +18,9 @@ test('editor renders in Sorani RTL and creation controls work', async ({ page },
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
 
-  await page.goto('/');
+  const response = await page.goto('/');
+  expect(response?.status()).toBe(200);
+
   if (testInfo.project.name === 'mobile-chromium') {
     const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
     await mobileNavigation.getByRole('button', { name: 'دروستکردن', exact: true }).click();
