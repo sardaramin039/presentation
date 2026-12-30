@@ -27,19 +27,19 @@ Nine phases are a planning estimate, not a promise that the application will be 
 
 ## Latest verified CI status — 2026-12-30
 
-Validated code head: `d30509a04475135e861a5223dc8be4f43c0b8f63`.
+Validated code head: `c313c1a26ea74784ac506fde21321468afa45fa1`.
 
-GitHub Actions run `52759751073` completed successfully (run #263, pull-request event; started 13:27:44 UTC and completed 13:29:12 UTC):
-- `npm ci --no-audit --no-fund`: passed.
-- `npm run lint`: passed.
-- Vitest: **75 test files passed; 311 tests passed**.
-- `npm run build -- --configuration production`: passed.
+GitHub Actions run `52773766824` completed successfully (run #273, pull-request event; 2026-12-30 14:48:58–14:50:26 UTC). Both jobs passed:
+- Standard verification: `npm ci --no-audit --no-fund`, `npm run lint`, **75 Vitest files / 311 tests**, and `npm run build -- --configuration production`.
+- Firebase emulator integration: **13 Auth/Firestore SDK checks passed** against isolated demo project `demo-presentation`, using the repository's `firestore.rules` on the emulator's `(default)` database.
+- Browser E2E: **2/2 Playwright tests passed** in desktop Chromium and mobile Chromium. They assert HTTP 200, verify that the initial HTML contains the editor topic input (SSR output), and exercise the Sorani RTL topic, academic level, slide count, sample disclosure, and generation-button readiness.
+- The E2E run had no Angular SSR host-rejection/CSR-fallback warning after adding an explicit SSR host allowlist.
 
-CI actions were upgraded to Node 24-compatible major versions. No Node 20 action-runtime deprecation warning appeared in the verified run.
+CI uses Node 22 and Java 25 for the Firebase Emulator toolchain. Firebase CLI and Playwright are installed transiently outside the application dependency tree; `package.json` and `package-lock.json` remain unchanged. No production Firebase project, live user data, service-account credential, or Gemini API key is used by this job.
 
-The production build still reports non-blocking CommonJS optimization warnings for `agent-base`, `node-domexception`, `jszip`, `web-streams-polyfill`, `@grpc/grpc-js`, and `@grpc/proto-loader`.
+The production build still reports non-blocking CommonJS optimization warnings for `debug`, `agent-base`, `node-domexception`, `jszip`, `web-streams-polyfill`, `@grpc/grpc-js`, and `@grpc/proto-loader`.
 
-These checks prove install, lint, automated tests, and Angular production compilation only. They do not prove live Firebase/Gemini integrations or a production deployment.
+These checks prove install, lint, automated tests, production compilation, Auth/Firestore Emulator rule behavior on the default database, and the tested browser journey only. They do **not** prove access to the live named Firestore database, deployed rules/IAM, Google OAuth popup, Gemini generation, PowerPoint/PDF viewer fidelity, or production deployment.
 
 ## Implemented work and boundaries
 
@@ -92,7 +92,9 @@ These checks prove install, lint, automated tests, and Angular production compil
 
 **Critical named-database limitation:** the application config targets a named Firestore database, while the current Firestore Emulator does not fully enforce configured rules on implicitly-created named databases (those can run with open rules). To avoid a false green security result, rule tests target the emulator's `(default)` database, loading the same `firestore.rules` source. This validates rule logic but does **not** prove the deployed named-database rules, its indexes, Cloud Run IAM, or production network access. A staging Firebase project with the same named database is still required for that release gate. See the [Firebase Emulator Firestore limitations](https://firebase.google.com/docs/emulator-suite/connect_firestore).
 
-**Initial status:** implementation has been added to the feature branch; the new CI job must complete successfully before any test result is reported as passing.
+**Verified status — 2026-12-30:** GitHub Actions run `52773766824` completed successfully on head `c313c1a26ea74784ac506fde21321468afa45fa1`. All 13 Auth/Firestore Emulator integration checks and both desktop/mobile Playwright browser tests passed. The E2E tests verify a 200 response and server-rendered editor markup, not only client-side rendering. ESLint, all 75 Vitest files / 311 tests, and the production build also passed.
+
+The test environment deliberately uses a demo Firebase project and the emulator's `(default)` database. This is not a live-project or deployed named-database test. The browser E2E stubs the read-only quota response and does not invoke the real Google OAuth popup, Gemini, actual presentation generation, or export workflows.
 
 ## Remaining production release gates
 
