@@ -290,7 +290,20 @@ export async function enrichSlidesWithLicensedImages<T extends Record<string, un
 
   const result = [...slides];
   for (const item of enriched) result[item.index] = item.slide;
-  return result;
+
+  // If no eligible photo was found, render the slide as a complete content grid
+  // rather than leaving the image half of a split layout empty.
+  return result.map(slide => {
+    if (slide['visualLayout'] !== 'hero-split-image' || slide['imageUrl']) return slide;
+    const visualData = slide['visualData'] && typeof slide['visualData'] === 'object'
+      ? slide['visualData'] as Record<string, unknown>
+      : {};
+    return {
+      ...slide,
+      visualLayout: 'bento-grid',
+      visualData: { ...visualData, layout: 'bento-grid' }
+    } as T;
+  });
 }
 
 /**
