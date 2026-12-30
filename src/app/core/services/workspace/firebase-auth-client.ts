@@ -34,7 +34,7 @@ export const auth: Auth | null = getSafeAuth();
  * Initializes the auth listener to keep cache in sync
  */
 export const initAuth = (
-  onAuthSuccess?: (user: User, token: string) => void,
+  onAuthSuccess?: (user: User, googleAccessToken: string | null) => void,
   onAuthFailure?: () => void
 ) => {
   const currentAuth = auth || getSafeAuth();
@@ -45,13 +45,13 @@ export const initAuth = (
     };
   }
 
-  return onAuthStateChanged(currentAuth, async (user: User | null) => {
+  return onAuthStateChanged(currentAuth, (user: User | null) => {
     if (user) {
-      if (cachedAccessToken) {
-        if (onAuthSuccess) onAuthSuccess(user, cachedAccessToken);
-      } else if (!isSigningIn) {
-        cachedAccessToken = null;
-        if (onAuthFailure) onAuthFailure();
+      // Firebase persistence restores the signed-in user after reload. The Google
+      // OAuth access token is separate and is not expected to survive a page reload.
+      // Do not mistake a missing OAuth token for a signed-out Firebase session.
+      if (!isSigningIn && onAuthSuccess) {
+        onAuthSuccess(user, cachedAccessToken);
       }
     } else {
       cachedAccessToken = null;

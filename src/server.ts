@@ -12,6 +12,9 @@ const serverDistFolder = dirname(fileURLToPath(import.meta.url));
 const browserDistFolder = resolve(serverDistFolder, '../browser');
 
 const app = express();
+// Do not trust client-supplied X-Forwarded-For values for quota identity.
+// If deployment requires proxy awareness, configure an explicit trusted proxy range.
+app.set('trust proxy', false);
 const angularApp = new AngularNodeAppEngine();
 
 // سنووردارکردنی قەبارەی JSON بۆ ڕێگری لە هێرشی DoS
