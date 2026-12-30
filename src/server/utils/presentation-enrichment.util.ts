@@ -232,7 +232,7 @@ export async function searchWikimediaCommonsImage(query: string): Promise<Licens
 }
 
 /**
- * Adds a maximum of four relevant, licensed Commons images to a deck.
+ * Adds a maximum of six relevant, licensed Commons images to a deck.
  * Text, citations, tables and numeric claims are not modified.
  */
 export async function enrichSlidesWithLicensedImages<T extends Record<string, unknown>>(
@@ -248,7 +248,7 @@ export async function enrichSlidesWithLicensedImages<T extends Record<string, un
       const isStructured = layout === 'comparison-table' || layout === 'process-timeline' || layout === 'scientific-diagram' || layout === 'chart-insight' || layout === 'stat-kpi-dashboard';
       return query.length >= 3 && !isClosing && !isStructured;
     })
-    .slice(0, 4);
+    .slice(0, 6);
 
   const usedUrls = new Set<string>();
   const enriched = await Promise.all(eligible.map(async ({ slide, index }) => {
