@@ -24,7 +24,8 @@ export type EvidenceType =
   | 'direct'
   | 'indirect'
   | 'contextual'
-  | 'bibliographic';
+  | 'bibliographic'
+  | 'statistical';
 
 export type FieldVerificationStatus =
   | 'verified'
