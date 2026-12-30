@@ -95,18 +95,30 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
   }
   await page.locator('#topic-input').fill('Academic UI workflow test');
   const generateButton = page.getByRole('button', { name: 'دروستکردن بە Gemini', exact: true });
+  const generationResponsePromise = page.waitForResponse(response =>
+    response.url().includes('/api/generate-presentation') &&
+    response.request().method() === 'POST'
+  );
   await generateButton.click();
-  // Wait for the async generation request and editor state update before checking the canvas.
+  const generationResponse = await generationResponsePromise;
+  expect(generationResponse.ok()).toBe(true);
+
+  // Wait for the app to finish mapping the response into the editable editor state.
   await expect(generateButton).toBeEnabled({ timeout: 20_000 });
 
-  // On mobile the creation drawer may remain the active view after generation.
-  // Explicitly return to the canvas before asserting the newly generated slide.
+  // On mobile, select the canvas explicitly after the asynchronous state update.
   if (testInfo.project.name === 'mobile-chromium') {
     const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
     await mobileNavigation.getByRole('button', { name: 'سلایدەکان', exact: true }).click();
   }
 
-  await expect(page.getByText('Verified UI slide 1', { exact: true }).first()).toBeVisible();
+  const firstSlideTitle = page.getByText('Verified UI slide 1', { exact: true }).first();
+  try {
+    await expect(firstSlideTitle).toBeVisible({ timeout: 15_000 });
+  } catch (error) {
+    console.log('Presenter DOCX E2E editor text after generation:', (await page.locator('body').innerText()).slice(0, 5000));
+    throw error;
+  }
   await expect(page.getByText('Thank You — Questions and Answers', { exact: true }).first()).toBeVisible();
 
   if (testInfo.project.name === 'mobile-chromium') {
