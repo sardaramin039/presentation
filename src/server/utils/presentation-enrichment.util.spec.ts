@@ -167,7 +167,7 @@ describe('presentation enrichment providers', () => {
     expect(visualData.chart.labels).toEqual(['2022', '2023', '2024']);
     expect(visualData.chart.datasets[0].data).toEqual([14, 18, 23]);
     expect(enriched['sources']).toEqual(expect.arrayContaining([expect.stringContaining('OpenAlex API')]));
-    expect(enriched['speakerNotes']).toContain('نەک پێوانەی ڕووداوێکی جیهانی');
+    expect(enriched['speakerNotes']).toContain('بەڵگەی ئەنجامی ڕاستەقینەی دیاردەکە نین');
   });
 
   it('treats unavailable registry calls as an empty result rather than failing generation', async () => {
