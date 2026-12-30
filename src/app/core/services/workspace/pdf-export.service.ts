@@ -37,6 +37,14 @@ export class PdfExportService {
     const slideJpegs: (Uint8Array | null)[] = [];
     for (const slide of slides) {
       const jpegBytes = await this.renderSlideToJpegBytes(slide);
+      if (!jpegBytes) {
+        // Never silently export a blank/partial PDF page when Canvas is unavailable
+        // or a slide cannot be rendered. Keep the original presentation untouched.
+        throw new Error(
+          'PDF_EXPORT_RENDER_FAILED: سلایدی ' + slide.slideNumber +
+          ' نەیتوانرا بۆ PDF وێنەبکرێت؛ هیچ فایلێکی PDF ـی ناقس دابەزێنرا.'
+        );
+      }
       slideJpegs.push(jpegBytes);
     }
 
