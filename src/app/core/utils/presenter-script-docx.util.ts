@@ -24,11 +24,14 @@ function cleanXmlText(value: string): string {
   let clean = '';
   for (const character of value) {
     const codePoint = character.codePointAt(0) ?? 0;
-    const isDisallowedControl = codePoint < 0x20 &&
-      codePoint !== 0x09 &&
-      codePoint !== 0x0a &&
-      codePoint !== 0x0d;
-    if (!isDisallowedControl) clean += character;
+    const isValidXml10Character =
+      codePoint === 0x09 ||
+      codePoint === 0x0a ||
+      codePoint === 0x0d ||
+      (codePoint >= 0x20 && codePoint <= 0xd7ff) ||
+      (codePoint >= 0xe000 && codePoint <= 0xfffd) ||
+      (codePoint >= 0x10000 && codePoint <= 0x10ffff);
+    if (isValidXml10Character) clean += character;
   }
   return clean;
 }
@@ -46,6 +49,48 @@ function isRtl(value: string): boolean {
   return RTL_CHARACTERS.test(value);
 }
 
+function isStrongLtrCharacter(value: string): boolean {
+  return /[A-Za-z0-9\\u00c0-\\u02af\\u1e00-\\u1eff]/.test(value);
+}
+
+/**
+ * Keep Latin words and numbers in left-to-right runs inside RTL paragraphs.
+ * This avoids forcing mixed Sorani/Arabic + English text into one direction.
+ */
+function buildTextRuns(text: string, baseRtl: boolean, options: ParagraphOptions): string {
+  const segments: Array<{ text: string; rtl: boolean }> = [];
+  let activeRtl = baseRtl;
+  let segmentText = '';
+
+  for (const character of text) {
+    const direction = RTL_CHARACTERS.test(character)
+      ? true
+      : isStrongLtrCharacter(character)
+        ? false
+        : activeRtl;
+
+    if (direction !== activeRtl) {
+      if (segmentText) segments.push({ text: segmentText, rtl: activeRtl });
+      segmentText = '';
+      activeRtl = direction;
+    }
+    segmentText += character;
+  }
+
+  if (segmentText) segments.push({ text: segmentText, rtl: activeRtl });
+
+  return segments.map(segment => {
+    const runProperties = [
+      '<w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:eastAsia="Arial" w:cs="Arial"/>',
+      segment.rtl ? '<w:rtl/>' : '',
+      options.bold ? '<w:b/><w:bCs/>' : '',
+      `<w:sz w:val="${options.fontSize ?? 24}"/><w:szCs w:val="${options.fontSize ?? 24}"/>`
+    ].filter(Boolean).join('');
+
+    return `<w:r><w:rPr>${runProperties}</w:rPr><w:t xml:space="preserve">${escapeXml(segment.text)}</w:t></w:r>`;
+  }).join('');
+}
+
 function paragraph(text: string, options: ParagraphOptions = {}): string {
   const rtl = options.rtl ?? isRtl(text);
   const paragraphProperties = [
@@ -55,14 +100,8 @@ function paragraph(text: string, options: ParagraphOptions = {}): string {
     `<w:spacing w:after="${options.spacingAfter ?? 160}" w:line="360" w:lineRule="auto"/>`,
     `<w:jc w:val="${options.alignment ?? (rtl ? 'right' : 'left')}"/>`
   ].filter(Boolean).join('');
-  const runProperties = [
-    '<w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:eastAsia="Arial" w:cs="Arial"/>',
-    rtl ? '<w:rtl/>' : '',
-    options.bold ? '<w:b/><w:bCs/>' : '',
-    `<w:sz w:val="${options.fontSize ?? 24}"/><w:szCs w:val="${options.fontSize ?? 24}"/>`
-  ].filter(Boolean).join('');
 
-  return `<w:p><w:pPr>${paragraphProperties}</w:pPr><w:r><w:rPr>${runProperties}</w:rPr><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>`;
+  return `<w:p><w:pPr>${paragraphProperties}</w:pPr>${buildTextRuns(text, rtl, options)}</w:p>`;
 }
 
 function textBlock(value: string, fontSize = 24): string {
