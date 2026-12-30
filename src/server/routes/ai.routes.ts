@@ -4,6 +4,7 @@ import { PromptInjectionDefense } from '../../app/core/utils/prompt-injection-de
 import { executeGeminiWithFallback, resolveGeminiModelCandidates } from '../utils/gemini-generation.util';
 import { PresentationOutputValidationError, validateGeneratedPresentationOutput } from '../utils/presentation-output-validation.util';
 import { sanitizeSvgDiagram } from '../utils/safe-svg.util';
+import { normalizeClientSourceAsUnverified } from '../utils/source-context.util';
 import {
   prepareSlideRefinementInput,
   validateSlideRefinementOutput
@@ -348,14 +349,21 @@ aiRouter.post('/generate-presentation', async (req: Request, res: Response) => {
       : [];
     const providedSources: string[] = [];
     for (let index = 0; index < rawProvidedSources.length; index++) {
-      const guardedSource = inspectAndBoundInput(rawProvidedSources[index], 500, `bibliographic_record_${index + 1}`);
+      // The browser can alter verificationStatus/registry fields. Strip all such
+      // claims and explicitly label client metadata as unverified on the server.
+      const normalizedSource = normalizeClientSourceAsUnverified(rawProvidedSources[index]);
+      const guardedSource = inspectAndBoundInput(
+        normalizedSource,
+        500,
+        `bibliographic_record_${index + 1}`
+      );
       if (guardedSource.blocked) {
         return res.status(400).json({
           error: 'زانیاریی سەرچاوەکە دەقی ناپەیوەندیدار یان بەندی هێرشی پرۆمپتی تێدایە.',
           code: 'SOURCE_METADATA_PROMPT_INJECTION_BLOCKED'
         });
       }
-      providedSources.push(guardedSource.text);
+      providedSources.push(normalizedSource);
     }
 
     // Reserve the generation quota only after all cheap input/source validation
@@ -377,8 +385,11 @@ aiRouter.post('/generate-presentation', async (req: Request, res: Response) => {
     };
 
     const sourcesInstruction = providedSources.length > 0
-      ? `تەنها ئەم تۆمارە بیبلیۆگرافییانە بەکاربهێنە؛ هیچ سەرچاوەیەکی دەرەکی لە خۆتەوە زیاد مەکە:\n${providedSources.map((s, i) => `${i + 1}. ${s}`).join('\n')}\n\nیاسای متمانە: verificationStatus=verified تەنها هاوتایی ناسنامەی بیبلیۆگرافی لە تۆماری دەرەکی دەسەلمێنێت؛ ئەوە ناوەڕۆکی وتار یان پشتگیریی هەر بانگەشەیەک ناسوێنێت. partially_verified بەشێک لە metadata دەسەلمێنێت، و unverified هیچ پشتڕاستکردنەوەی دەرەکیی نییە. سەرچاوەی unverified وەک سەرچاوەی سەلمێنراو مەهێنە. تەنها ئەو DOI، نووسەر، ساڵ، گۆڤار، ژمارەی لاپەڕە و URL ـانە بنووسە کە لە تۆمارە نێردراوەکەدا هەن؛ هیچ خانەیەک هەڵمەبەستە. هەر دانەیەک لە خانەی sources دەبێت بە هەمان دەقی تۆماری نێردراو بێت، نەک بە شێوەی کورتکراوە یان گۆڕدراو؛ ئەگەر ناتوانیت هەمان دەق بە وردی بنووسیت، sources بە بەتاڵی جێبهێڵە. لە sourcesی هەر سلایددا تەنها ئەو تۆمارانە بنووسە کە بەڕاستی بەکارهاتوون.`
-      : 'هیچ تۆمارێکی سەرچاوەی پشتڕاستکراوی دەرەکی بۆ ئەم بابەتە نەنێردراوە. هیچ ناوی کتێب، توێژەر، گۆڤار، DOI، URL، ساڵ یان ژمارەی لاپەڕە هەڵمەبەستە. خانەی sources لە هەموو سلایدەکاندا بە بەتاڵی جێبهێڵە و بانگەشەکان بە ڕوونی وەک ڕوونکردنەوەی گشتی نیشان بدە، نەک بەڵگەی سەرچاوەی پشتڕاستکراو.';
+      ? `تەنها ئەم تۆمارە بیبلیۆگرافییانەی بەکارهێنەر بەکاربهێنە؛ هیچ سەرچاوەیەکی دەرەکی لە خۆتەوە زیاد مەکە:
+${providedSources.map((s, i) => `${i + 1}. ${s}`).join('\n')}
+
+یاسای متمانەی سێرڤەر: هەموو ئەم تۆمارانە لە browser ـەوە هاتوون و لەلایەن سێرڤەرەوە بە Crossref/OpenAlex دووبارە پشتڕاست نەکراونەتەوە. خانەی serverVerificationStatus بە شێوەی هەمیشە unverified_on_server ـە؛ هەرگیز ئەوانە بە verified ناونەبە، وەک بەڵگەی پشتگیریی بانگەشەی زانستی پیشانیان مەدە، و هیچ DOI، نووسەر، ساڵ، گۆڤار، ژمارەی لاپەڕە یان URL زیاد مەکە کە لە تۆمارە نێردراوەکەدا نییە. ئەگەر ناتوانیت سەرچاوەکە بە شێوەیەکی ڕاست و ناوەڕۆکیی بەکارهێنەر-دابینکراو پیشان بدەیت، خانەی sources بە بەتاڵی جێبهێڵە. هەر دانەیەک لە sources دەبێت هەمان دەقی تۆماری نێردراو بێت؛ هیچ دەستکاری یان کورتکردنەوەیەک مەکە.`
+      : 'هیچ تۆمارێکی سەرچاوە بۆ ئەم بابەتە نەنێردراوە. هیچ ناوی کتێب، توێژەر، گۆڤار، DOI، URL، ساڵ یان ژمارەی لاپەڕە هەڵمەبەستە. خانەی sources لە هەموو سلایدەکاندا بە بەتاڵی جێبهێڵە و بانگەشەکان بە ڕوونی وەک ڕوونکردنەوەی گشتی نیشان بدە، نەک بەڵگەی سەرچاوەی پشتڕاستکراو.';
 
     const prompt = `تۆ پسپۆڕ و توێژەرێکی باڵای ئەکادیمی و ئەندازیاری پرێزنتەیشنی زانستیت.
 ئەرکت دروستکردنی پرێزنتەیشنێکی زانستیی ئاستبەرزە بە زمانی کوردیی سۆرانیی ستاندارد دەربارەی ئەم تەوەرە:
