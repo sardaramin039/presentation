@@ -1,6 +1,7 @@
 import { AcademicLevel, Presentation, PresentationTimingSchedule, Slide } from '../models/presentation.model';
 import { formatSuggestedMinutes } from './presentation-timing.util';
 import { getCachedAudienceQa, isAudienceQaPredictionSlide } from './presenter-prep.util';
+import { MAX_PRESENTATION_SLIDES } from './cloud-persistence-limits.util';
 
 export interface SlideReadinessReport {
   hasTitle: boolean;
@@ -260,13 +261,16 @@ export function parseImportedPresentationJson(rawJson: string): Presentation {
   if (rawSlides.length === 0) {
     throw new Error('هیچ سلایدێک لەناو ئەم فایلەدا نەدۆزرایەوە.');
   }
+  if (rawSlides.length > MAX_PRESENTATION_SLIDES) {
+    throw new Error('ئەم پێشکەشکردنە زیاتر لە ٦٠ سلایدی تێدایە؛ بۆ پاراستنی هەموو ناوەڕۆکەکە، فایلەکە بە بێ بڕینەوە هاوردە نەکرا.');
+  }
 
   const rawLevel = typeof obj['academicLevel'] === 'string' ? obj['academicLevel'] : 'bachelor';
   const academicLevel: AcademicLevel = VALID_ACADEMIC_LEVELS.includes(rawLevel as AcademicLevel)
     ? (rawLevel as AcademicLevel)
     : 'bachelor';
 
-  const slides: Slide[] = rawSlides.slice(0, 60).map((item, idx) => {
+  const slides: Slide[] = rawSlides.map((item, idx) => {
     const s = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
     const pointsSource = Array.isArray(s['points']) ? s['points'] : (Array.isArray(s['bulletPoints']) ? s['bulletPoints'] : []);
     const points = pointsSource
