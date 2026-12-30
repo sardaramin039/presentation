@@ -143,7 +143,9 @@ export class HistoryService {
       createdAt: snapshot.createdAt,
       updatedAt: new Date().toISOString(),
       slides: snapshot.slides,
-      ...(metadata.executiveSummary ? { executiveSummary: metadata.executiveSummary } : {}),
+      ...(metadata.executiveSummary || snapshot.executiveSummary
+        ? { executiveSummary: metadata.executiveSummary || snapshot.executiveSummary }
+        : {}),
       slideTheme: metadata.slideTheme,
       exportTheme: metadata.exportTheme,
       transitionStyle: metadata.transitionStyle,
@@ -191,8 +193,15 @@ export class HistoryService {
 
     const pendingSave = this.inFlightCloudSaves.get(key);
     if (pendingSave) {
-      await pendingSave;
-      this.inFlightCloudSaves.delete(key);
+      // A failed autosave must not prevent the user from deleting the record.
+      try {
+        await pendingSave;
+      } catch {
+        // Continue with the explicit delete operation.
+      }
+      if (this.inFlightCloudSaves.get(key) === pendingSave) {
+        this.inFlightCloudSaves.delete(key);
+      }
     }
 
     try {
