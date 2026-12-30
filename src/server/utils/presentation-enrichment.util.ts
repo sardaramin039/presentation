@@ -23,7 +23,7 @@ interface OpenAlexWork {
   publication_year?: number;
   doi?: string;
   is_retracted?: boolean;
-  authorships?: Array<{ author?: { display_name?: string } }>;
+  authorships?: { author?: { display_name?: string } }[];
   primary_location?: {
     landing_page_url?: string;
     source?: { display_name?: string };
@@ -61,7 +61,7 @@ function plainText(value: unknown, maxLength = 500): string {
 
 function reconstructAbstract(index: Record<string, number[]> | undefined): string {
   if (!index || typeof index !== 'object') return '';
-  const words: Array<{ position: number; word: string }> = [];
+  const words: { position: number; word: string }[] = [];
   for (const [word, positions] of Object.entries(index)) {
     if (!Array.isArray(positions)) continue;
     for (const position of positions) {
@@ -301,7 +301,7 @@ export async function searchOpenAlexPublicationTrend(
   topic: string,
   firstYear = 2016,
   lastYear = 2025
-): Promise<Array<{ year: string; count: number }>> {
+): Promise<{ year: string; count: number }[]> {
   const query = topic.trim().slice(0, 240);
   if (!query || firstYear > lastYear) return [];
   try {
@@ -317,7 +317,7 @@ export async function searchOpenAlexPublicationTrend(
     });
     if (!response.ok) return [];
     const payload = await response.json() as {
-      group_by?: Array<{ key?: string; count?: number }>;
+      group_by?: { key?: string; count?: number }[];
     };
     return (payload.group_by || [])
       .filter(item => /^\d{4}$/.test(item.key || '') && Number.isInteger(item.count) && (item.count || 0) >= 0)
@@ -331,7 +331,7 @@ export async function searchOpenAlexPublicationTrend(
 
 export function attachOpenAlexPublicationTrend<T extends Record<string, unknown>>(
   slides: T[],
-  trend: Array<{ year: string; count: number }>,
+  trend: { year: string; count: number }[],
   topic: string,
   retrievedAt = new Date().toISOString()
 ): T[] {
