@@ -19,7 +19,7 @@ export interface ExportFidelityReport {
   providedIn: 'root'
 })
 export class PptxExportFidelityService {
-  private readonly safeFonts = ['Calibri', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Segoe UI'];
+  private readonly safeFonts = ['Noto Sans Arabic', 'Vazirmatn', 'Calibri', 'Arial', 'Georgia', 'Verdana', 'Tahoma', 'Segoe UI'];
 
   /**
    * Validates and repairs an EditablePresentationModel before generating PowerPoint slides.
@@ -38,8 +38,8 @@ export class PptxExportFidelityService {
         p.hPct = Math.max(0.5, Math.min(100 - p.yPct, Number.isFinite(p.hPct) ? p.hPct : 10));
 
         // 2. Validate fontFace and fontSize
-        if (p.fontFace && !this.safeFonts.includes(p.fontFace)) {
-          p.fontFace = 'Calibri';
+        if ((obj.type === 'text' || obj.type === 'citation') && (!p.fontFace || !this.safeFonts.includes(p.fontFace))) {
+          p.fontFace = 'Noto Sans Arabic';
         }
         if (p.fontPt !== undefined) {
           const safeFont = Number.isFinite(p.fontPt) ? p.fontPt : 12;
@@ -122,6 +122,18 @@ export class PptxExportFidelityService {
       pptx.layout = exportSpec.aspectRatio === '4:3' ? 'LAYOUT_4x3' : 'LAYOUT_16x9';
 
       const theme = exportSpec.theme;
+      const language = exportSpec.language === 'ar'
+        ? 'ar-SA'
+        : exportSpec.language === 'fa'
+          ? 'fa-IR'
+          : exportSpec.language === 'en'
+            ? 'en-US'
+            : 'ckb-IQ';
+      pptx.theme = {
+        headFontFace: theme.fontFamilyTitle || 'Noto Sans Arabic',
+        bodyFontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
+        lang: language
+      };
 
       for (const slideSpec of exportSpec.slides) {
         const slide = pptx.addSlide();
@@ -138,8 +150,9 @@ export class PptxExportFidelityService {
               fontSize: data.fontPt,
               bold: data.fontWeight === 'bold' || data.fontWeight === '700',
               color: data.colorHex.replace('#', ''),
-              fontFace: theme.fontFamilyBody,
-              align: data.align
+              fontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
+              align: data.align,
+              rtlMode: data.direction === 'rtl'
             });
           } else if (element.kind === 'chart') {
             const data: ChartElement = element.data;
