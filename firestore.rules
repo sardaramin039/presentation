@@ -120,6 +120,43 @@ service cloud.firestore {
         && isValidPresentationFields(data);
     }
 
+    function isValidAcademicProject(data, userId, projectId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'title', 'topic', 'academicLevel', 'projectType',
+          'ownerEmail', 'userRole', 'sources', 'evidenceList', 'claims',
+          'citations', 'comments', 'workflowSteps', 'versions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'title', 'topic', 'academicLevel', 'projectType',
+          'ownerEmail', 'userRole', 'sources', 'evidenceList', 'claims',
+          'citations', 'intelligencePlan', 'evidenceGraph', 'currentDocument',
+          'currentPresentation', 'visualStory', 'comments', 'workflowSteps',
+          'versions', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == projectId
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.topic is string && data.topic.size() <= 1000
+        && data.academicLevel in ['qutabxana', 'bachelor', 'postgrad']
+        && data.projectType in ['thesis', 'dissertation', 'seminar', 'journal_article', 'research_paper', 'presentation']
+        && data.ownerEmail is string && data.ownerEmail.size() <= 256
+        && data.userRole in ['researcher', 'student', 'supervisor', 'professor', 'reviewer']
+        && data.sources is list && data.sources.size() <= 200
+        && data.evidenceList is list && data.evidenceList.size() <= 500
+        && data.claims is list && data.claims.size() <= 500
+        && data.citations is list && data.citations.size() <= 500
+        && data.comments is list && data.comments.size() <= 300
+        && data.workflowSteps is list && data.workflowSteps.size() <= 50
+        && data.versions is list && data.versions.size() <= 100
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('intelligencePlan' in data) || data.intelligencePlan is map)
+        && (!('evidenceGraph' in data) || data.evidenceGraph is map)
+        && (!('currentDocument' in data) || data.currentDocument is map)
+        && (!('currentPresentation' in data) || data.currentPresentation is map)
+        && (!('visualStory' in data) || data.visualStory is map);
+    }
+
     // 1. User Profiles & Nested Collections
     match /users/{userId} {
       allow get: if isOwner(userId);
@@ -154,6 +191,25 @@ service cloud.firestore {
                       && incoming().id == existing().id
                       && incoming().createdAt == existing().createdAt;
         allow delete: if isOwner(userId) && isValidId(presentationId);
+      }
+
+      // Academic research projects are isolated by Firebase UID and can be
+      // written only by verified owners. User roles here are workflow metadata,
+      // not application-level authorization claims.
+      match /academicProjects/{projectId} {
+        allow get, list: if isOwner(userId) && isVerifiedUser() && isValidId(projectId);
+        allow create: if isOwner(userId)
+                      && isVerifiedUser()
+                      && isValidId(projectId)
+                      && isValidAcademicProject(incoming(), userId, projectId);
+        allow update: if isOwner(userId)
+                      && isVerifiedUser()
+                      && isValidId(projectId)
+                      && isValidAcademicProject(incoming(), userId, projectId)
+                      && incoming().userId == existing().userId
+                      && incoming().id == existing().id
+                      && incoming().createdAt == existing().createdAt;
+        allow delete: if isOwner(userId) && isVerifiedUser() && isValidId(projectId);
       }
 
       // Billing & quota preferences are strictly read-only to client SDKs; only Admin SDK may mutate them
