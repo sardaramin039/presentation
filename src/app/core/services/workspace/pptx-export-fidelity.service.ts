@@ -177,14 +177,17 @@ export class PptxExportFidelityService {
               h: `${data.bounds.hPct}%`,
               showTitle: true,
               title: data.title,
-              showLegend: data.legendPosition !== 'none'
+              showLegend: data.legendPosition !== 'none',
+              catAxisLabelFontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
+              valAxisLabelFontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
+              legendFontFace: theme.fontFamilyBody || 'Noto Sans Arabic'
             });
           } else if (element.kind === 'table') {
             const data: TableElement = element.data;
 
             const tableRows = [
-              data.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF' } })),
-              ...data.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155' } })))
+              data.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: exportSpec.language !== 'en', align: 'right' } })),
+              ...data.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: exportSpec.language !== 'en', align: 'right' } })))
             ];
 
             slide.addTable(tableRows, {
@@ -226,7 +229,9 @@ export class PptxExportFidelityService {
                 h: `${data.bounds.hPct - 2}%`,
                 fontSize: 10,
                 color: '475569',
-                align: 'center'
+                fontFace: 'Noto Sans Arabic',
+                align: 'center',
+                rtlMode: true
               });
             }
           } else if (element.kind === 'citation') {
@@ -240,7 +245,9 @@ export class PptxExportFidelityService {
               h: `${data.bounds.hPct}%`,
               fontSize: 9,
               color: '64748B',
-              align: 'right'
+              fontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
+              align: 'right',
+              rtlMode: exportSpec.language !== 'en'
             });
           } else if (element.kind === 'shape') {
             slide.addShape(pptx.ShapeType.rect, {
