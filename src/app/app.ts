@@ -752,6 +752,8 @@ export class AppComponent implements OnInit, OnDestroy {
       this.executiveSummary.set(
         draft.presentation.executiveSummary || this.presentationService.getAssociatedSummary(draft.presentation.id)
       );
+      // A newer local draft must be pushed to the cloud immediately after restore.
+      this.autoSaveDraft();
     } else if (hist.length > 0) {
       const latest = hist[0];
       const cloudRecord = cloudRecords.find(record => record.id === latest.id);
@@ -767,6 +769,13 @@ export class AppComponent implements OnInit, OnDestroy {
       this.executiveSummary.set(
         latest.executiveSummary || cloudRecord?.executiveSummary || this.presentationService.getAssociatedSummary(latest.id)
       );
+
+      const latestTimestamp = Date.parse(latest.updatedAt || latest.createdAt);
+      const cloudTimestamp = cloudRecord ? Date.parse(cloudRecord.updatedAt || cloudRecord.createdAt) : Number.NEGATIVE_INFINITY;
+      if (!cloudRecord || !Number.isFinite(cloudTimestamp) || cloudTimestamp < latestTimestamp) {
+        // Local history wins the merge; queue it so another device receives it.
+        this.autoSaveDraft();
+      }
     }
   }
 
