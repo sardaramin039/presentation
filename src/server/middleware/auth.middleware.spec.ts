@@ -48,6 +48,22 @@ describe('verifyFirebaseIdToken required claims', () => {
     exp: Math.floor(Date.now() / 1000) + 3600
   };
 
+  it('rejects mock tokens when NODE_ENV is unset or empty', async () => {
+    vi.stubEnv('NODE_ENV', '');
+    await expect(verifyFirebaseIdToken('test-valid-token-unset-env')).resolves.toMatchObject({
+      valid: false,
+      reason: 'MALFORMED_TOKEN'
+    });
+  });
+
+  it('rejects mock tokens in production', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    await expect(verifyFirebaseIdToken('test-valid-token-production')).resolves.toMatchObject({
+      valid: false,
+      reason: 'MALFORMED_TOKEN'
+    });
+  });
+
   it('rejects a token without a numeric issued-at claim before key lookup', async () => {
     await expect(verifyFirebaseIdToken(makeUnsignedShapeToken(basePayload))).resolves.toMatchObject({
       valid: false,
