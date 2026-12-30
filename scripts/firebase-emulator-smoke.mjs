@@ -6,7 +6,8 @@ import {
 import {
   connectAuthEmulator,
   createUserWithEmailAndPassword,
-  getAuth
+  getAuth,
+  sendEmailVerification
 } from 'firebase/auth';
 import {
   collection,
@@ -64,23 +65,41 @@ async function registerUser(client, email) {
 }
 
 async function setEmailVerified(user) {
-  const idToken = await user.getIdToken();
-  const response = await fetch(
+  await sendEmailVerification(user);
+
+  // The Auth Emulator does not support directly mutating emailVerified on
+  // accounts:update. Use its OOB-code endpoint, then confirm the code through
+  // the standard Firebase Auth REST endpoint.
+  const codesResponse = await fetch(
+    `${authBaseUrl}/emulator/v1/projects/${projectId}/oobCodes`
+  );
+  if (!codesResponse.ok) {
+    throw new Error(`Auth emulator could not return verification codes (${codesResponse.status}).`);
+  }
+
+  const codesPayload = await codesResponse.json();
+  const verificationCode = Array.isArray(codesPayload.oobCodes)
+    ? codesPayload.oobCodes.find(code =>
+        code.email === user.email && code.requestType === 'VERIFY_EMAIL'
+      )?.oobCode
+    : undefined;
+
+  if (typeof verificationCode !== 'string' || !verificationCode) {
+    throw new Error('Auth emulator did not return a verification code for the test owner.');
+  }
+
+  const confirmResponse = await fetch(
     `${authBaseUrl}/identitytoolkit.googleapis.com/v1/accounts:update?key=${apiKey}`,
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        idToken,
-        emailVerified: true,
-        returnSecureToken: true
-      })
+      body: JSON.stringify({ oobCode: verificationCode })
     }
   );
 
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(`Auth emulator could not verify test user (${response.status}): ${detail}`);
+  if (!confirmResponse.ok) {
+    const detail = await confirmResponse.text();
+    throw new Error(`Auth emulator could not confirm the verification code (${confirmResponse.status}): ${detail}`);
   }
 
   await user.reload();
