@@ -40,7 +40,12 @@ export function isSafeMediaUrl(url: string | null | undefined): boolean {
   if (!url || typeof url !== 'string') return false;
 
   const trimmed = url.trim();
-  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return false;
+  if (!trimmed) return false;
+  const containsControlCharacter = Array.from(trimmed).some(character => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint < 0x20 || codePoint === 0x7f;
+  });
+  if (containsControlCharacter) return false;
 
   const lower = trimmed.toLowerCase();
   if (lower.startsWith('https://')) {
