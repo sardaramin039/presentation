@@ -236,7 +236,7 @@ export async function saveAcademicProjectToCloud(userId: string, project: Academ
     await setDoc(doc(firestore, 'users', userId, 'academicProjects', project.id), payload);
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('FIRESTORE_')) throw error;
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error, OperationType.WRITE);
   }
 }
 
@@ -265,7 +265,7 @@ export async function loadAcademicProjectsFromCloud(userId: string): Promise<Aca
     });
     return projects;
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleFirestoreError(error, OperationType.LIST);
   }
 }
 
@@ -276,7 +276,7 @@ export async function deleteAcademicProjectFromCloud(userId: string, projectId: 
   try {
     await deleteDoc(doc(firestore, 'users', userId, 'academicProjects', projectId));
   } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, path);
+    handleFirestoreError(error, OperationType.DELETE);
   }
 }
 
