@@ -117,6 +117,21 @@ describe('presentation-extras.util', () => {
     );
     expect(imported.academicLevel).toBe('postgrad');
     expect(imported.slides.length).toBe(1);
+
     expect(imported.slides[0].imageUrl).toBeUndefined();
+
+    const sixtySlides = Array.from({ length: 60 }, (_, index) => ({
+      title: `Slide ${index + 1}`,
+      points: ['First point', 'Second point']
+    }));
+    expect(parseImportedPresentationJson(JSON.stringify({ title: 'Sixty slides', slides: sixtySlides })).slides)
+      .toHaveLength(60);
+
+    const sixtyOneSlides = [...sixtySlides, { title: 'Slide 61', points: ['First point'] }];
+    expect(() => parseImportedPresentationJson(JSON.stringify({
+      title: 'Over-limit deck',
+      slides: sixtyOneSlides
+    }))).toThrow(/٦٠ سلاید/);
+
   });
 });
