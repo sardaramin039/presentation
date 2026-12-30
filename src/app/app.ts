@@ -506,6 +506,7 @@ export class AppComponent implements OnInit, OnDestroy {
       } catch {
         if (isActivePresentation && activePresentation) {
           this.presentationService.setPresentation(activePresentation);
+          this.autoSaveDraft();
         }
         this.errorMessage.set('سڕینەوەی پێشکەشکردن لە کلاود سەرکەوتوو نەبوو؛ داتاکە لە مێژوودا پارێزرا.');
         return;
