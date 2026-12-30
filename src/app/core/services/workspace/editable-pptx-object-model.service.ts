@@ -314,7 +314,7 @@ export class EditablePptxObjectModelService {
           xPct: 38,
           yPct: 22,
           wPct: 57,
-          hPct: 68,
+          hPct: slide.visualData?.chart ? 27 : 68,
           text: bulletLines,
           fontPt: 13,
           colorHex: theme.bodyText,
@@ -325,8 +325,28 @@ export class EditablePptxObjectModelService {
         }
       });
 
-      // Visual element (Image or Graphic Card)
-      if (slide.aiImage) {
+      // Visual element: a sourced chart, real photo, or explanatory visual card.
+      const chart = slide.visualData?.chart;
+      if (chart && chart.labels.length > 1 && chart.datasets.length > 0) {
+        const supportedChartType = chart.type === 'line' ? 'line' : chart.type === 'doughnut' ? 'donut' : 'column';
+        slideObjects.push({
+          id: `slide_${index}_research_chart`,
+          type: 'chart',
+          isNativeEditable: true,
+          properties: {
+            xPct: 5,
+            yPct: 52,
+            wPct: 90,
+            hPct: 36,
+            chartType: supportedChartType,
+            labels: chart.labels,
+            series: chart.datasets.map(dataset => ({
+              name: dataset.label,
+              values: dataset.data
+            }))
+          }
+        });
+      } else if (slide.aiImage) {
         slideObjects.push({
           id: `slide_${index}_image`,
           type: 'image',
