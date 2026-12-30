@@ -34,6 +34,17 @@ describe('generated presentation output validation', () => {
     expect(result.slides[1]['slideNumber']).toBe(2);
   });
 
+  it('rejects a deck that ignores all available source records', () => {
+    const payload = makePresentation();
+    payload.slides.forEach(slide => { slide['sources'] = []; });
+
+    expect(() => validateGeneratedPresentationOutput(
+      payload,
+      2,
+      ['OpenAlex source record with a real DOI']
+    )).toThrow(/هیچ سلایدێک بە سەرچاوەی پشتگیری نەکراوە/);
+  });
+
   it('rejects a response whose number of slides differs from the requested count', () => {
     expect(() => validateGeneratedPresentationOutput(makePresentation(), 3)).toThrow(
       PresentationOutputValidationError
