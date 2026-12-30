@@ -220,6 +220,7 @@ export class HistoryService {
       clearTimeout(timer);
       this.pendingCloudSaveTimers.delete(key);
     }
+    this.queuedCloudFingerprints.delete(key);
 
     const pendingSave = this.inFlightCloudSaves.get(key);
     if (pendingSave) {
