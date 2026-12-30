@@ -110,7 +110,7 @@ describe('presenter script DOCX generator', () => {
     }]);
     const entries = readStoredZipEntries(buildPresenterScriptDocx(presentation));
     const document = entries.get('word/document.xml') || '';
-    const englishRun = [...document.matchAll(/<w:r>.*?<\/w:r>/g)
+    const englishRun = [...document.matchAll(/<w:r>.*?<\/w:r>/g)]
       .map(match => match[0])
       .find(run => run.includes('English 2026'));
 
