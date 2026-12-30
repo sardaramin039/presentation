@@ -63,9 +63,14 @@ export function sanitizeSvgDiagram(rawSvg: string): string {
       if (!ALLOWED_SVG_ATTRIBUTES.has(normalizedName)) continue;
       const isStandardNamespace =
         normalizedName === 'xmlns' && value === 'http://www.w3.org/2000/svg';
+      const containsControlCharacter = Array.from(value).some(character => {
+        const code = character.charCodeAt(0);
+        return code < 32 || code === 127;
+      });
       if (
         (!isStandardNamespace && /javascript:|vbscript:|data:|https?:/i.test(value)) ||
-        /<|>|[\u0000-\u001f]/i.test(value)
+        /<|>/.test(value) ||
+        containsControlCharacter
       ) return '';
       if (/url\s*\(/i.test(value) && !/^url\(\s*#[A-Za-z0-9_.-]+\s*\)$/i.test(value)) return '';
       safeAttributes.push(name + '="' + value.replace(/&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-f]+);)/gi, '&amp;') + '"');
