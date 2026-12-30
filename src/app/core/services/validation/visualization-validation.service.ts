@@ -64,10 +64,16 @@ export class VisualizationValidationService {
       warnings.push(complexityReport.complexityWarning || 'ناوەڕۆک لە ڕووی بینراوەوە بەرگەگرتنی بەرزە');
     }
 
-    // 5. Provenance
+    // 5. Provenance and citation traceability are separate requirements.
     const hasProvenance = provenanceList.length > 0 && provenanceList.every(p => p.verificationStatus === 'verified');
+    const hasCitationTrace = provenanceList.length > 0 && provenanceList.every(p =>
+      Boolean(p.sourceId && p.sourceId !== 'source_root' && p.evidenceId && p.evidenceId !== 'evidence_root')
+    );
     if (!hasProvenance) {
       warnings.push('داتای وانیشاندن بەبێ ئاماژەی ڕاستەوخۆی سەرچاوەی بەڵگەنامەیی پشتڕاستکراو دانراوە');
+    }
+    if (!hasCitationTrace) {
+      warnings.push('زنجیرەی Citation → Evidence → Source بە شێوەیەکی ڕاستەقینە نەبەستراوەتەوە.');
     }
 
     // 6. Accessibility
@@ -85,11 +91,11 @@ export class VisualizationValidationService {
       axisValidityPass: true,
       scaleValidityPass: statReport.isSafe,
       provenancePass: hasProvenance,
-      citationPass: true,
+      citationPass: hasCitationTrace,
       readabilityPass: !complexityReport.isOverloaded,
       accessibilityPass: accessAudit.isAccessible,
       visualComplexityPass: !complexityReport.isOverloaded,
-      academicIntegrityPass: valid,
+      academicIntegrityPass: valid && hasProvenance && hasCitationTrace,
       warnings,
       errors,
       recommendations
