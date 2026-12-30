@@ -15,6 +15,18 @@ const app = express();
 // Do not trust client-supplied X-Forwarded-For values for quota identity.
 // If deployment requires proxy awareness, configure an explicit trusted proxy range.
 app.set('trust proxy', false);
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  // Apply safe framing/object/base-URI restrictions without breaking the
+  // external Firebase/Google OAuth popup and API connections.
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
+  next();
+});
 function resolveSsrAllowedHosts(): string[] {
   const allowedHosts = new Set(
     (process.env['NG_ALLOWED_HOSTS'] || '')
