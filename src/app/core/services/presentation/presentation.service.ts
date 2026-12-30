@@ -773,7 +773,25 @@ export class PresentationService {
 
     const rawSlide = await response.json();
     const validatedSlide = validateSlide(rawSlide, slide.slideNumber);
-    return this.applyArchitecturalPolish([validatedSlide])[0];
+
+    // Refinement changes text and notes, not the user's existing visual assets,
+    // table/chart data, provenance, or citations. Preserve those source fields.
+    const mergedSlide: Slide = {
+      ...slide,
+      ...validatedSlide,
+      slideNumber: slide.slideNumber,
+      bulletPoints: validatedSlide.points,
+      sources: slide.sources || [],
+      citations: slide.citations || [],
+      aiImage: slide.aiImage,
+      imageUrl: slide.imageUrl,
+      svgDiagram: slide.svgDiagram,
+      visualData: slide.visualData,
+      dataStats: slide.dataStats,
+      table: slide.table
+    };
+
+    return this.applyArchitecturalPolish([mergedSlide])[0];
   }
 
   public async generateSummary(
