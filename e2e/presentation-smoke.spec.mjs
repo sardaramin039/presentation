@@ -33,7 +33,7 @@ test('editor renders in Sorani RTL and creation controls work', async ({ page },
   await expect(page.locator('[dir="rtl"]').first()).toBeVisible();
 
   await topicInput.fill('کاریگەریی ژیریی دەستکرد لەسەر پەروەردە');
-  const postgraduateButton = page.getByRole('button', { name: 'ماستەر/دکتۆرا', exact: true });
+  const postgraduateButton = page.getByRole('button', { name: /ماستەر\s*\/\s*دکتۆرا/ });
   await postgraduateButton.click();
   await expect(postgraduateButton).toHaveClass(/is-active/);
 
