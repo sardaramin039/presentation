@@ -134,13 +134,17 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
     const designButton = mobileNavigation.getByRole('button', { name: 'دیزاین', exact: true });
     // Speaker preparation and the timing action live in designStudioContent,
-    // not in the mobile creation drawer. Open the correct drawer explicitly.
+    // not in the mobile creation drawer. Open and scope to the correct drawer.
     await designButton.click();
-    const advancedOptions = page.getByText('زیاتر (یاداشت و سلایدی ئامادە)', { exact: true });
+    const mobileDesignDrawer = page.getByRole('complementary', {
+      name: 'دروستکردنی پرێزێنتەیشن و دیزاین'
+    });
+    await expect(mobileDesignDrawer).toBeVisible();
+    const advancedOptions = mobileDesignDrawer.getByText('زیاتر (یاداشت و سلایدی ئامادە)', { exact: true });
     await expect(advancedOptions).toBeVisible();
     await advancedOptions.click();
     console.log('[Presenter DOCX E2E] mobile design advanced options expanded');
-    const timingButton = page.getByRole('button', { name: /خشتەی کات/ });
+    const timingButton = mobileDesignDrawer.getByRole('button', { name: /خشتەی کات/ });
     await expect(timingButton).toBeVisible();
     await timingButton.click();
     console.log('[Presenter DOCX E2E] mobile timing modal opened');
