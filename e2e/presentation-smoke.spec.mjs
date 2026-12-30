@@ -93,9 +93,12 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
   await expect(page.getByText('Thank You — Questions and Answers', { exact: true }).first()).toBeVisible();
 
   if (testInfo.project.name === 'mobile-chromium') {
-    const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
-    await mobileNavigation.getByRole('button', { name: 'دروستکردن', exact: true }).click();
-    await page.getByRole('button', { name: /خشتەی کات/ }).click();
+    const timingButton = page.getByRole('button', { name: /خشتەی کات/ });
+    if (!(await timingButton.isVisible())) {
+      const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
+      await mobileNavigation.getByRole('button', { name: 'دروستکردن', exact: true }).click();
+    }
+    await timingButton.click();
   } else {
     await page.getByRole('button', { name: 'ئامرازەکانی تر' }).click();
     await page.getByRole('button', { name: 'کات و پرسیاری بینەران' }).click();
