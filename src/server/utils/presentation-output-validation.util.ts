@@ -94,6 +94,7 @@ export function validateGeneratedPresentationOutput(
     }
   }
 
+  const seenSlideTitles = new Set<string>();
   const validatedSlides = slides.map((slide, index): Record<string, unknown> => {
     const slideNumberExpected = index + 1;
     if (!isRecord(slide)) {
@@ -120,10 +121,18 @@ export function validateGeneratedPresentationOutput(
     if (!slideTitle) {
       throw new PresentationOutputValidationError('ناونیشانی سلایدی ' + slideNumberExpected + ' بەتاڵە.');
     }
+    const normalizedTitle = normalizeSource(slideTitle);
+    if (seenSlideTitles.has(normalizedTitle)) {
+      throw new PresentationOutputValidationError('ناونیشانی سلایدی ' + slideNumberExpected + ' دووبارە بووەتەوە؛ هەر سلایدێک دەبێت تەوەرێکی جیاواز بگرێتەوە.');
+    }
+    seenSlideTitles.add(normalizedTitle);
     if (points.length < 2 || points.length > 6) {
       throw new PresentationOutputValidationError('سلایدی ' + slideNumberExpected + ' دەبێت لە نێوان ٢ تا ٦ خاڵی هەبێت.');
     }
-    if (!speakerNotes || speakerNotes.length < 10) {
+    if (points.some(point => point.length < 12)) {
+      throw new PresentationOutputValidationError('هەموو خاڵەکانی سلایدی ' + slideNumberExpected + ' دەبێت زانیاریی بەمانا و ڕوون بگەیەنن.');
+    }
+    if (!speakerNotes || speakerNotes.length < 40) {
       throw new PresentationOutputValidationError('وتەی پێشکەشکاری سلایدی ' + slideNumberExpected + ' نادروستە.');
     }
     if (!visualSuggestion) {
