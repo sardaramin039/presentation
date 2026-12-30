@@ -110,9 +110,8 @@ export class SourceVerificationService {
         }
         if (result.status === 'verified') {
           externalVerified = true;
-          // A complete primary-registry match is enough. Avoid spending a second
-          // registry request when Crossref already confirms the full identity.
-          if (!externalPartiallyVerified) break;
+          // Continue checking independent registries: a conflicting identity
+          // record must override a positive match from another provider.
         } else if (result.status === 'partially_verified') {
           externalPartiallyVerified = true;
         }

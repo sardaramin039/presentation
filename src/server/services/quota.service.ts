@@ -398,7 +398,7 @@ export async function enforceAiRequestRateLimit(req: Request): Promise<AiRateLim
   return quotaStore.updateAtomically<AiRateLimitSnapshot>(key, current => {
     const minuteUsed = current.minuteWindow === currentWindow ? current.minuteCount : 0;
     const dailyUsed = current.dailyDate === today ? current.dailyAiUnits : 0;
-    const chargeDailyBudget = req.method.toUpperCase() === 'POST';
+    const chargeDailyBudget = (req.method || 'POST').toUpperCase() === 'POST';
     const nextMinuteUsed = minuteUsed + cost;
     const nextDailyUsed = dailyUsed + (chargeDailyBudget ? cost : 0);
     const minuteResetAt = (currentWindow + 1) * 60_000;

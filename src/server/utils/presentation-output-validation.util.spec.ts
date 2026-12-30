@@ -59,6 +59,7 @@ describe('generated presentation output validation', () => {
   it('requires a closing Q&A or gratitude slide', () => {
     const payload = makePresentation();
     payload.slides[1] = makeSlide(2, 'کۆتایی و پوختە');
+    payload.slides[1]['subtitle'] = 'پوختەی بابەت';
     expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/سلایدی کۆتایی/);
   });
 

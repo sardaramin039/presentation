@@ -21,7 +21,8 @@ describe('assessRegistryMatch', () => {
     const result = assessRegistryMatch(source, {
       title: 'The Effects of Digital Learning on Student Outcomes',
       authors: ['Jane Smith'],
-      publicationYear: 2024
+      publicationYear: 2024,
+      doi: '10.1234/digital-learning'
     }, 'Crossref');
     expect(result.status).toBe('verified');
   });

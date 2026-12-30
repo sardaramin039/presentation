@@ -20,6 +20,7 @@ describe('CrossrefProviderService', () => {
 
   it('maps Crossref records and verifies exact DOI, title, author and year from the cached registry record', async () => {
     const searchPromise = service.search('digital learning', { limit: 5 });
+    await Promise.resolve();
     const request = httpMock.expectOne(req => req.url === 'https://api.crossref.org/works');
     expect(request.request.method).toBe('GET');
     expect(request.request.params.get('query.bibliographic')).toBe('digital learning');
@@ -63,6 +64,7 @@ describe('CrossrefProviderService', () => {
     };
 
     const verificationPromise = service.verifySource(source);
+    await Promise.resolve();
     const request = httpMock.expectOne('https://api.crossref.org/works/doi/10.1234%2Fregistry-check');
     request.flush({
       message: {

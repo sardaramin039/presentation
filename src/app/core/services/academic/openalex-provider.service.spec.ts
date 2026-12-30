@@ -20,6 +20,7 @@ describe('OpenAlexProviderService', () => {
 
   it('maps OpenAlex records and verifies the matching DOI from its registry cache', async () => {
     const searchPromise = service.search('digital learning', { limit: 5 });
+    await Promise.resolve();
     const request = httpMock.expectOne(req => req.url === 'https://api.openalex.org/works');
     expect(request.request.params.get('search')).toBe('digital learning');
     request.flush({
