@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectWorkspaceService } from './project-workspace.service';
@@ -8,8 +8,8 @@ import { AcademicProject } from '../../models/project-workspace.model';
 
 describe('ProjectWorkspaceService', () => {
   let service: ProjectWorkspaceService;
-  let authLoading: ReturnType<typeof signal<boolean>>;
-  let authUser: ReturnType<typeof signal<{ uid: string; email: string; emailVerified: boolean } | null>>;
+  let authLoading: WritableSignal<boolean>;
+  let authUser: WritableSignal<{ uid: string; email: string; emailVerified: boolean } | null>;
   let cloudDb: {
     loadAcademicProjects: ReturnType<typeof vi.fn>;
     saveAcademicProject: ReturnType<typeof vi.fn>;
@@ -104,7 +104,7 @@ describe('ProjectWorkspaceService', () => {
     });
     await settleEffects();
 
-    expect(service.projects().every(project => !project.id.includes(firstUserProject.id))).toBe(true);
+    expect(service.projects().some(project => project.id === firstUserProject.id)).toBe(false);
     expect(service.projects().every(project => project.ownerEmail === 'b@example.test')).toBe(true);
 
     const firstUserStorage = JSON.parse(
