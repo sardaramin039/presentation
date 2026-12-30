@@ -38,20 +38,42 @@ export function sanitizeExportFilename(rawName: string | null | undefined, fallb
  */
 export function isSafeMediaUrl(url: string | null | undefined): boolean {
   if (!url || typeof url !== 'string') return false;
+
   const trimmed = url.trim();
-  if (!trimmed) return false;
-  if (trimmed.toLowerCase().includes('picsum.photos')) return false;
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return false;
+
   const lower = trimmed.toLowerCase();
-  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:') || lower.startsWith('data:text/html')) {
-    return false;
+  if (lower.startsWith('https://')) {
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === 'https:' &&
+        Boolean(parsed.hostname) &&
+        !parsed.username &&
+        !parsed.password &&
+        parsed.hostname !== 'picsum.photos' &&
+        !parsed.hostname.endsWith('.picsum.photos');
+    } catch {
+      return false;
+    }
   }
-  return (
-    lower.startsWith('https://') ||
-    lower.startsWith('http://') ||
-    lower.startsWith('data:image/') ||
-    lower.startsWith('blob:') ||
-    lower.startsWith('/')
-  );
+
+  if (lower.startsWith('data:image/')) {
+    return /^data:image\/[a-z0-9.+-]+(?:;|,)/i.test(trimmed);
+  }
+
+  if (lower.startsWith('blob:')) {
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === 'blob:' &&
+        (typeof window === 'undefined' || parsed.origin === window.location.origin);
+    } catch {
+      return false;
+    }
+  }
+
+  // Only same-origin absolute paths are accepted. Network-path references such
+  // as //third-party.example/image are external URLs and must not pass this guard.
+  return /^\/(?![\\/])/.test(trimmed);
 }
 
 /**
