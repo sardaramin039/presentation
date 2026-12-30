@@ -302,30 +302,42 @@ export class SlideCanvasComponent {
   }
 
   // باشترکردنی دەق و ناوەڕۆکی سلاید بە ڕاستەوخۆ لە ڕێگەی Gemini
-  async enhanceWithAi(slide: Slide): Promise<void> {
+  async enhanceWithAi(slide: Slide, instruction?: string): Promise<void> {
     if (this.isRefiningSlide()) return;
     const pres = this.presentationService.currentPresentation();
     const academicLevel = pres?.academicLevel || 'bachelor';
-    const instruction =
+    const task = instruction?.trim() ||
       'ناونیشان، خاڵە سەرەکییەکان و وتەی پێشکەشکاری ئەم سلایدە بە شێوازێکی ئەکادیمی باڵاتر و ڕوونتر دابڕێژەرەوە، بەبێ زیادکردنی هیچ ئامار یان سەرچاوەیەکی ساختە.';
 
     try {
       this.isRefiningSlide.set(true);
       this.actionError.set('');
 
-      const refined = await this.presentationService.refineSlide(slide, instruction, academicLevel);
+      const refined = await this.presentationService.refineSlide(slide, task, academicLevel);
       this.presentationService.updateSlide(this.activeSlideIndex(), refined);
       this.triggerAutosave();
     } catch (err: unknown) {
-      console.error('On-slide AI refinement error:', err);
+      console.error('On-slide AI execution error:', err);
       this.actionError.set(
         err instanceof Error && err.message
           ? err.message
-          : 'باشترکردنی سلاید بە ژیری دەستکرد سەرکەوتوو نەبوو؛ تکایە دووبارە هەوڵ بدەرەوە.'
+          : 'جێبەجێکردنی داواکاری بە ژیری دەستکرد سەرکەوتوو نەبوو؛ تکایە دووبارە هەوڵ بدەرەوە.'
       );
     } finally {
       this.isRefiningSlide.set(false);
     }
+  }
+
+  async executeSlideTask(slide: Slide, task: 'define' | 'explain' | 'example' | 'analyze' | 'summarize' | 'improve'): Promise<void> {
+    const tasks: Record<typeof task, string> = {
+      define: 'چەمک و زاراوە سەرەکییەکانی ئەم سلایدە بە پێناسەی زانستیی ورد بناسێنە. پێناسەکان بە دەقی تەواو لە points دابنێ، نموونەی پێویست زیاد بکە، و speakerNotes بە ڕوونکردنەوەی مامۆستایانە پڕبکەرەوە.',
+      explain: 'ناوەڕۆکی ئەم سلایدە بە هەنگاوی لۆژیکی ڕوونی بکەرەوە؛ هۆکار، چۆنیەتی کارکردن و ئەنجامی چەمکەکان ڕوون بکەرەوە. خاڵەکان و speakerNotes بە دەقی جێبەجێکراو و پڕمانا نوێ بکەرەوە.',
+      example: 'بۆ هەر چەمکێکی گرنگی ئەم سلایدە نموونەیەکی ڕاستەقینە و گونجاو زیاد بکە و پەیوەندیی نموونەکە بە تیۆرییەکە ڕوون بکەرەوە. نموونەی ساختەی ڕووداو یان داتا وەک ڕاستی مەخەرەڕوو.',
+      analyze: 'شیکارییەکی ڕەخنەگرانەی ئەم سلایدە ئەنجام بدە: پەیوەندیی هۆکار و ئەنجام، بەهێزی و لاوازییەکان، سنوورەکان و دەرئەنجامی لۆژیکی بخەرەڕوو. ناوەڕۆک و speakerNotes بە شیکاریی جێبەجێکراو نوێ بکەرەوە.',
+      summarize: 'ناوەڕۆکی ئەم سلایدە بە شێوەیەکی کورت، ورد و بێ لەدەستدانی بیرۆکە سەرەکییەکان کورت بکەرەوە؛ خاڵە دووبارەکان بسڕەوە و دەرئەنجامی سەرەکی دیاری بکە.',
+      improve: 'ئەم سلایدە بە تەواوی چاک بکە: ناونیشانی ورد، ڕیزبەندیی لۆژیکی، خاڵە زانستییە بەهێزەکان و speakerNotes ـی پڕۆفیشناڵ دابنێ. هیچ سەرچاوە، DOI یان ئاماری ساختە زیاد مەکە.'
+    };
+    await this.enhanceWithAi(slide, tasks[task]);
   }
 
   // ڕێگری لە دانانی HTML و ستایلی دەرەکی لە کاتی Paste کردن لە ناو دەقە دەستکاریکراوەکاندا
