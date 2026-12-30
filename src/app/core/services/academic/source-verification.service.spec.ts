@@ -76,7 +76,7 @@ describe('SourceVerificationService — external registry gate', () => {
     expect(result.verificationProvider).toBe('TestRegistry');
   });
 
-  it('does not call the fallback registry after a complete Crossref identity match', async () => {
+  it('checks a secondary registry even after a complete primary identity match', async () => {
     let fallbackCalls = 0;
     const fallback: ExternalVerificationProvider = {
       providerName: 'OpenAlex',
@@ -87,8 +87,8 @@ describe('SourceVerificationService — external registry gate', () => {
     };
     const result = await createService([new StaticProvider('verified'), fallback]).verifySource(source);
     expect(result.status).toBe('verified');
-    expect(result.verificationProvider).toBe('TestRegistry');
-    expect(fallbackCalls).toBe(0);
+    expect(result.verificationProvider).toBe('TestRegistry + OpenAlex');
+    expect(fallbackCalls).toBe(1);
   });
 
   it('preserves a partial result when the registry record is incomplete', async () => {
