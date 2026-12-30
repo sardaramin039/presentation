@@ -58,7 +58,7 @@ function isStrongLtrCharacter(value: string): boolean {
  * This avoids forcing mixed Sorani/Arabic + English text into one direction.
  */
 function buildTextRuns(text: string, baseRtl: boolean, options: ParagraphOptions): string {
-  const segments: Array<{ text: string; rtl: boolean }> = [];
+  const segments: { text: string; rtl: boolean }[] = [];
   let activeRtl = baseRtl;
   let segmentText = '';
 
