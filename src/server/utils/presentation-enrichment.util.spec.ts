@@ -187,6 +187,7 @@ describe('presentation enrichment providers', () => {
     expect(enriched).toHaveLength(4);
     expect(new Set(enriched.map(slide => slide['imageUrl'])).size).toBe(4);
     expect(result[4]['imageUrl']).toBeUndefined();
+    expect(result[4]['visualLayout']).toBe('bento-grid');
     expect(result[0]['points']).toEqual(slides[0].points);
     expect(result[0]['speakerNotes']).toBe(slides[0].speakerNotes);
     expect(result[0]['sources']).toEqual(slides[0].sources);
