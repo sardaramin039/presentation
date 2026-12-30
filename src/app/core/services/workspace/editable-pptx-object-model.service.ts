@@ -73,7 +73,7 @@ export class EditablePptxObjectModelService {
       headText: '0F172A',
       bodyText: '334155',
       accent: '4F46E5',
-      font: 'Calibri'
+      font: 'Noto Sans Arabic'
     },
     academic: {
       bg: '1E1B4B',
@@ -82,7 +82,7 @@ export class EditablePptxObjectModelService {
       headText: '111827',
       bodyText: '2E2B2A',
       accent: '991B1B',
-      font: 'Georgia'
+      font: 'Noto Sans Arabic'
     },
     creative: {
       bg: '581C87',
@@ -91,7 +91,7 @@ export class EditablePptxObjectModelService {
       headText: '581C87',
       bodyText: '1E1B4B',
       accent: 'EA580C',
-      font: 'Verdana'
+      font: 'Noto Sans Arabic'
     }
   };
 
@@ -813,6 +813,11 @@ export class EditablePptxObjectModelService {
     pptx.subject = model.topic || model.title;
     pptx.author = 'ڕاهێنەری پرێزێنتەیشنی کوردی - بزوێنەری ئاسۆ';
     pptx.layout = 'LAYOUT_16x9';
+    pptx.theme = {
+      headFontFace: 'Noto Sans Arabic',
+      bodyFontFace: 'Noto Sans Arabic',
+      lang: 'ckb-IQ'
+    };
 
     for (const slideModel of model.slides) {
       const slide = pptx.addSlide();
@@ -833,8 +838,9 @@ export class EditablePptxObjectModelService {
               fontSize: p.fontPt || 14,
               bold: !!p.bold,
               color: (p.colorHex || '000000').replace('#', ''),
-              fontFace: p.fontFace || 'Calibri',
+              fontFace: p.fontFace || 'Noto Sans Arabic',
               align: p.align || (p.rtl ? 'right' : 'left'),
+              rtlMode: p.rtl === true,
               lineSpacing: p.lineSpacing
             });
           }
@@ -882,8 +888,8 @@ export class EditablePptxObjectModelService {
         } else if (obj.type === 'table') {
           if (p.headers && p.rows) {
             const tableRows = [
-              p.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF' } })),
-              ...p.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155' } })))
+              p.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: 'Noto Sans Arabic', rtlMode: true, align: 'right' } })),
+              ...p.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: 'Noto Sans Arabic', rtlMode: true, align: 'right' } })))
             ];
             slide.addTable(tableRows, {
               x: `${p.xPct}%`,
