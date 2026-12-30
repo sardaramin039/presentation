@@ -5,9 +5,11 @@
 - Repository: `sardaramin039/presentation`
 - Baseline branch: `main`
 - Baseline commit reviewed: `7689df10aed24ed47479321cfcbee832218841dc`
-- The work is divided into evidence-based phases. A phase is complete only after its code changes, tests, and acceptance criteria are verified.
+- Current implementation branch: `codex/phase-1-5-integration`
+- Pull request: [#1](https://github.com/sardaramin039/presentation/pull/1)
+- Work is divided into evidence-based phases. A phase is complete only after its code changes, tests, and acceptance criteria are verified.
 - No phase should weaken type checking, security controls, validation, or existing tests to obtain a green build.
-- Changes should be made on a dedicated branch and proposed through a pull request; do not push directly to `main`.
+- Changes are made on a dedicated branch and proposed through a pull request; do not push directly to `main`.
 
 ## Planned phases
 
@@ -23,17 +25,24 @@
 
 Nine phases are the current planning estimate, not a promise that the work is finished after nine steps. New phases may be added if verification finds further defects. “Perfect” is not a measurable engineering state; the release target should instead be a published set of acceptance criteria with no unresolved critical/high security issues and reproducible passing checks.
 
-## Phase 1 scope and acceptance criteria
+## Verified implementation status — 2026-12-30
 
-- API requests are denied by default when no valid Firebase ID token is supplied.
-- Only `GET /api/ai/quota` and the legacy `GET /api/quota` read-only snapshots may be requested anonymously.
-- An invalid or expired bearer token is rejected and does not reach an AI handler.
-- A restored Firebase user remains authenticated after a page reload even if no Google OAuth access token is cached. The OAuth token remains separate from the Firebase ID token.
-- The legacy encrypted local profile cache is no longer treated as an authentication source and is removed; Firebase Auth owns session persistence.
-- Automated tests cover all of the above behaviors.
-- CI runs `npm ci`, lint, the Vitest suite, and a production build without changing package manifests or lockfiles.
+Phases 1–5 have implementation changes on the feature branch and are included in PR #1. The PR is open and not merged.
 
-## Execution status
+Latest recorded GitHub Actions run for head commit `86ec2e0542efb0bdc0213e927f18c3f137c894ef`:
+- `npm ci --no-audit --no-fund`: passed.
+- `npm run lint`: passed.
+- Vitest: 69 test files passed; 269 tests passed.
+- `npm run build -- --configuration production`: passed.
 
-Phase 1 and Phase 2 changes are prepared locally as a combined patch against the baseline commit. They have not been pushed to GitHub: the connected GitHub App installation currently includes only `sardaramin039/-`, not `sardaramin039/presentation`, so branch creation is rejected with HTTP 403 (`Resource not accessible by integration`). Local dependency installation timed out. Focused TypeScript checks and isolated runtime/Firestore-transaction simulations passed, but the complete Vitest suite, Angular lint, production build, and live Cloud Run/Firestore IAM verification remain outstanding. The GitHub App must be configured to include this repository before a branch/commit/PR can be created.
+These are CI results, not proof of a successful live deployment. They do not verify external credentials, live provider access, Cloud Run service identity, Firestore IAM, or production user journeys.
 
+## Remaining release gates
+
+- **Firebase / Firestore runtime:** verify the configured Firebase project and Firestore database exist in the target environment; verify the Cloud Run service identity can obtain metadata credentials and has only the required Firestore permissions; verify the deployed Firestore rules and user-data isolation with emulator or live integration tests.
+- **Gemini runtime:** verify the deployed `GEMINI_API_KEY` secret is valid, the configured model IDs are enabled for that key and region, and structured-output requests work against the actual Gemini Developer API. The checked-in defaults are `gemini-4-hydrogen` and `gemini-3.5-flash-lite`; model availability and account access must still be tested with the deployment's credentials.
+- **Academic providers:** verify live Crossref and OpenAlex requests, provider failure handling, rate limits, and identity-conflict behavior.
+- **End-to-end product quality:** test real desktop/mobile workflows, including authentication, research selection, generation, edits, exports, and Kurdish/Arabic RTL fidelity.
+- **Release qualification:** complete dependency/security review, load/performance tests, deployment and secret checks, monitoring/alerting, and backup/deletion procedures.
+
+Do not mark production readiness complete until the remaining gates have reproducible evidence. Do not merge PR #1 or deploy to production without explicit authorization and a fresh review of the PR head and CI.
