@@ -135,7 +135,7 @@ export class MetadataNormalizationService {
       doi,
       isbn,
       url,
-      language: raw.language || 'en',
+      language: raw.language || undefined,
       abstract: abstractText,
       sourceType,
       databaseProvider: raw.databaseProvider,
