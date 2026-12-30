@@ -606,8 +606,20 @@ aiRouter.post('/generate-summary', async (req: Request, res: Response) => {
       }
     });
 
-    const data = JSON.parse(outputText);
-    return res.json({ summary: data.summary || '' });
+    const data: unknown = JSON.parse(outputText);
+    if (
+      typeof data !== 'object' ||
+      data === null ||
+      !('summary' in data) ||
+      typeof (data as { summary?: unknown }).summary !== 'string'
+    ) {
+      throw new PresentationOutputValidationError('وەڵامی کورتەی زانستی پێکهاتەی دروستی نییە.');
+    }
+    const summary = (data as { summary: string }).summary.trim().slice(0, 12_000);
+    if (!summary) {
+      throw new PresentationOutputValidationError('کورتەی زانستی بەتاڵە.');
+    }
+    return res.json({ summary });
   } catch (error: unknown) {
     return sendAiErrorResponse(res, error, 'generating summary');
   }
