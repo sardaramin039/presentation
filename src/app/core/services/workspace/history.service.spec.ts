@@ -47,6 +47,20 @@ describe('HistoryService cloud presentation sync', () => {
     TestBed.resetTestingModule();
   });
 
+  it('moves an updated presentation to the top of local history', () => {
+    const first = mockPresentation('First');
+    const second = { ...mockPresentation('Second'), id: 'presentation-2' };
+    const updated = service.updateInHistory([first, second], {
+      ...second,
+      title: 'Updated second'
+    }, 'user-1');
+
+    expect(updated[0].id).toBe('presentation-2');
+    expect(updated[0].title).toBe('Updated second');
+    expect(updated[1].id).toBe('presentation-1');
+    expect(updated[0].updatedAt).toBeTruthy();
+  });
+
   it('debounces cloud saves and persists the newest presentation snapshot', async () => {
     service.queueCloudSave('user-1', mockPresentation('First version'), {
       slideTheme: 'cosmic',
