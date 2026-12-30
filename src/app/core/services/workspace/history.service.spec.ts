@@ -88,6 +88,27 @@ describe('HistoryService cloud presentation sync', () => {
     expect(service.cloudSyncState()).toBe('synced');
   });
 
+  it('cancels a stale pending snapshot when content reverts to the last saved version', async () => {
+    const metadata = {
+      slideTheme: 'cosmic' as const,
+      exportTheme: 'professional' as const,
+      transitionStyle: 'fade' as const
+    };
+    const savedVersion = mockPresentation('Saved version');
+
+    service.queueCloudSave('user-1', savedVersion, metadata);
+    await vi.advanceTimersByTimeAsync(1200);
+
+    service.queueCloudSave('user-1', mockPresentation('Temporary edit'), metadata);
+    service.queueCloudSave('user-1', savedVersion, metadata);
+    await vi.advanceTimersByTimeAsync(1200);
+
+    expect(cloudDb.savePresentation).toHaveBeenCalledTimes(1);
+    expect(cloudDb.savePresentation).toHaveBeenLastCalledWith('user-1', expect.objectContaining({
+      title: 'Saved version'
+    }));
+  });
+
   it('cancels pending writes when the authenticated account changes', async () => {
     service.queueCloudSave('user-1', mockPresentation(), {
       slideTheme: 'cosmic',
