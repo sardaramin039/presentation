@@ -80,16 +80,20 @@ describe('generated presentation output validation', () => {
     expect((slide['points'] as string[])[0]).toHaveLength(500);
   });
 
-  it('rejects malformed comparison-table cells and oversized statistics arrays', () => {
+  it('rejects malformed comparison tables and strips unsupported generated statistics', () => {
     const payload = makePresentation();
     payload.slides[0]['comparisonTable'] = { headers: ['A', 'B'], rows: [['one']] };
     expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/خشتەی بەراورد/);
 
     const secondPayload = makePresentation();
-    secondPayload.slides[0]['dataStats'] = Array.from({ length: 9 }, (_, index) => ({
-      label: 'Metric ' + index,
-      value: String(index)
-    }));
-    expect(() => validateGeneratedPresentationOutput(secondPayload, 2)).toThrow(/داتاکانی سلاید/);
+    secondPayload.slides[0]['dataStats'] = [
+      { label: 'Metric A', value: '87.4%' },
+      { label: 'Metric B', value: '92.1%' }
+    ];
+    secondPayload.slides[0]['visualLayout'] = 'stat-kpi-dashboard';
+
+    const result = validateGeneratedPresentationOutput(secondPayload, 2);
+    expect(result.slides[0]['dataStats']).toBeUndefined();
+    expect(result.slides[0]['visualLayout']).toBe('bento-grid');
   });
 });
