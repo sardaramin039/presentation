@@ -158,7 +158,7 @@ export class ExportService {
       txtContent += `===========================================================\n\n`;
     }
 
-    const schedule = buildPresentationTimingSchedule(presentation);
+    const schedule = buildPresentationTimingSchedule(presentation, undefined, undefined, this.currentUserId);
 
     (presentation.slides || []).forEach((s, index) => {
       const entry = schedule.entries[index];
@@ -194,7 +194,7 @@ export class ExportService {
   }
 
   getFormattedFullText(presentation: Presentation, getKurdishLevelName: (level: string) => string): string {
-    const schedule = buildPresentationTimingSchedule(presentation);
+    const schedule = buildPresentationTimingSchedule(presentation, undefined, undefined, this.currentUserId);
     let fullText = `=== ناونیشانی سەرەکی: ${presentation.title} ===\n`;
     fullText += `ئاستی ئەکادیمی: ${getKurdishLevelName(presentation.academicLevel)}\n`;
     if (schedule.entries.length > 0) {
@@ -230,7 +230,7 @@ export class ExportService {
       fullText += `\n${this.formatTimingScheduleText(schedule)}\n`;
     }
 
-    const cachedQa = getCachedAudienceQa(presentation.id);
+    const cachedQa = getCachedAudienceQa(presentation.id, this.currentUserId);
     const hasQaSlide = (presentation.slides || []).some(s => isAudienceQaPredictionSlide(s));
     if (cachedQa?.questions?.length && !hasQaSlide) {
       fullText += `\n${this.formatAudienceQaText({ ...cachedQa, questions: cachedQa.questions.slice(0, 5) })}\n`;
