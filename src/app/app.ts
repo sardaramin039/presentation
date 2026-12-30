@@ -744,6 +744,11 @@ export class AppComponent implements OnInit, OnDestroy {
         (Number.isFinite(draftTimestamp) &&
           (!Number.isFinite(latestHistoryTimestamp) || draftTimestamp >= latestHistoryTimestamp)))
     );
+    if (draft && !shouldRestoreDraft) {
+      // A newer cloud/history version won; remove the stale local draft so it
+      // cannot unexpectedly reappear after a later account or network change.
+      this.autosaveService.clearDraft(userId);
+    }
 
     if (shouldRestoreDraft && draft) {
       this.presentationService.setPresentation(draft.presentation);
