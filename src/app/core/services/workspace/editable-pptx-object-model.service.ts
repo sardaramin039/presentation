@@ -815,9 +815,9 @@ export class EditablePptxObjectModelService {
     pptx.layout = 'LAYOUT_16x9';
     pptx.theme = {
       headFontFace: 'Noto Sans Arabic',
-      bodyFontFace: 'Noto Sans Arabic',
-      lang: 'ckb-IQ'
+      bodyFontFace: 'Noto Sans Arabic'
     };
+    pptx.rtlMode = true;
 
     for (const slideModel of model.slides) {
       const slide = pptx.addSlide();
@@ -891,8 +891,8 @@ export class EditablePptxObjectModelService {
         } else if (obj.type === 'table') {
           if (p.headers && p.rows) {
             const tableRows = [
-              p.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: 'Noto Sans Arabic', rtlMode: true, align: 'right' } })),
-              ...p.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: 'Noto Sans Arabic', rtlMode: true, align: 'right' } })))
+              p.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: 'Noto Sans Arabic', rtlMode: true, align: 'right' as const } })),
+              ...p.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: 'Noto Sans Arabic', rtlMode: true, align: 'right' as const } })))
             ];
             slide.addTable(tableRows, {
               x: `${p.xPct}%`,
