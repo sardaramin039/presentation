@@ -60,6 +60,7 @@ service cloud.firestore {
         && data.topic is string && data.topic.size() <= 300
         && data.academicLevel in ['qutabxana', 'bachelor', 'postgrad']
         && data.createdAt is string && data.createdAt.size() <= 64
+        && (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 64))
         && data.slides is list && data.slides.size() >= 1 && data.slides.size() <= 30 && data.slides[0] is map
         && (!('executiveSummary' in data) || (data.executiveSummary is string && data.executiveSummary.size() <= 10000))
         && (!('slideTheme' in data) || (data.slideTheme is string && data.slideTheme in ['cosmic', 'sand', 'emerald', 'charcoal']))
@@ -78,6 +79,7 @@ service cloud.firestore {
           'topic',
           'academicLevel',
           'createdAt',
+          'updatedAt',
           'slides',
           'executiveSummary',
           'slideTheme',
@@ -108,6 +110,7 @@ service cloud.firestore {
           'topic',
           'academicLevel',
           'createdAt',
+          'updatedAt',
           'slides',
           'executiveSummary',
           'slideTheme',
