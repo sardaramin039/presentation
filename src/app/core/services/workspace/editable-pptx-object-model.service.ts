@@ -925,6 +925,7 @@ export class EditablePptxObjectModelService {
               w: `${p.wPct}%`,
               h: `${p.hPct}%`,
               showTitle: true,
+              title: p.chartTitle || '',
               showLegend: true,
               catAxisLabelFontFace: 'Noto Sans Arabic',
               valAxisLabelFontFace: 'Noto Sans Arabic',
