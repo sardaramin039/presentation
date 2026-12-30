@@ -15,7 +15,6 @@ function makePresentation(): Presentation {
       points: ['ژمارەی تۆمارە ئەکادیمییەکان بەپێی ساڵ زیاد دەبن.', 'ئەم ژمارانە تەنها تۆمارەکانی OpenAlex دەژمێرن.'],
       speakerNotes: 'ئەم چارتییە تەنها ژمارەی توێژینەوە تۆمارکراوەکان نیشان دەدات.',
       visualSuggestion: 'چارتی هێڵی ڕەوتی توێژینەوەکان',
-      aiImage: 'data:image/jpeg;base64,ZmFrZQ==',
       visualData: {
         layout: 'chart-insight',
         transition: 'fade',
@@ -24,7 +23,18 @@ function makePresentation(): Presentation {
           title: 'تۆمارەکانی OpenAlex بەپێی ساڵ',
           labels: ['2022', '2023', '2024'],
           datasets: [{ label: 'OpenAlex works', data: [14, 18, 23] }]
-        },
+        }
+      }
+    }, {
+      slideNumber: 2,
+      title: 'وێنەی لابراتوار',
+      points: ['وێنەی بە مۆڵەت و سەرچاوەی دیاریکراو.'],
+      speakerNotes: 'ئەم وێنەیە بە مۆڵەتی CC BY-SA 4.0 بەکاردێت.',
+      visualSuggestion: 'وێنەی لابراتوار',
+      aiImage: 'data:image/jpeg;base64,ZmFrZQ==',
+      visualData: {
+        layout: 'hero-split-image',
+        transition: 'fade',
         image: {
           url: 'https://upload.wikimedia.org/example.jpg',
           searchQuery: 'research',
@@ -59,9 +69,9 @@ describe('EditablePptxObjectModelService visual preservation', () => {
   it('embeds the actual photo bytes and preserves attribution, licence, and source link', () => {
     const service = new EditablePptxObjectModelService();
     const model = service.buildEditableModel(makePresentation());
-    const slide = model.slides.find(item => item.title === 'ڕەوتی توێژینەوەکان');
-    const photo = slide?.objects.find(item => item.id === 'slide_0_image');
-    const credit = slide?.objects.find(item => item.id === 'slide_0_image_credit');
+    const slide = model.slides.find(item => item.title === 'وێنەی لابراتوار');
+    const photo = slide?.objects.find(item => item.id === 'slide_1_image');
+    const credit = slide?.objects.find(item => item.id === 'slide_1_image_credit');
 
     expect(photo?.type).toBe('image');
     expect(photo?.properties.base64Image).toBe('data:image/jpeg;base64,ZmFrZQ==');
