@@ -17,6 +17,7 @@ import { validatePresentationResponse, validateSlide } from '../../validators/pr
 import { STORAGE_KEYS } from '../../constants/app.constants';
 import { PresentationArchitectureEngineService } from './presentation-architecture-engine.service';
 import { classifyAcademicTopic } from '../../utils/academic-topic-classifier.util';
+import { MAX_PRESENTATION_SLIDES } from '../../utils/cloud-persistence-limits.util';
 import {
   buildPresentationTimingSchedule as buildTimingScheduleUtil,
   createTimingScheduleSlide,
@@ -256,8 +257,13 @@ export class PresentationService {
     });
   }
 
+  public canAddSlide(): boolean {
+    return this.slides().length < MAX_PRESENTATION_SLIDES;
+  }
+
   public addSlide(afterIndex?: number): void {
     let pres = this.currentPresentation();
+    if (pres && pres.slides.length >= MAX_PRESENTATION_SLIDES) return;
     if (!pres) {
       pres = {
         id: 'pres_' + Date.now(),
@@ -298,7 +304,7 @@ export class PresentationService {
 
   public duplicateSlide(index: number): boolean {
     const pres = this.currentPresentation();
-    if (!pres || index < 0 || index >= pres.slides.length) return false;
+    if (!pres || pres.slides.length >= MAX_PRESENTATION_SLIDES || index < 0 || index >= pres.slides.length) return false;
 
     this.pushUndoSnapshot(pres);
     const source = pres.slides[index];
@@ -532,6 +538,7 @@ export class PresentationService {
       this.setActiveSlide(pres.slides.length - 1);
       return;
     }
+    if (pres.slides.length >= MAX_PRESENTATION_SLIDES) return;
 
     this.pushUndoSnapshot(pres);
     const closingSlide = this.createClosingQaSlide(
@@ -556,6 +563,7 @@ export class PresentationService {
     if (!pres) return;
 
     const existingIdx = pres.slides.findIndex(s => this.isTimingScheduleSlide(s));
+    if (existingIdx < 0 && pres.slides.length >= MAX_PRESENTATION_SLIDES) return;
     const schedule = this.buildPresentationTimingSchedule(pres);
     const updatedTimingSlide = createTimingScheduleSlide(schedule, 1);
 
@@ -595,6 +603,7 @@ export class PresentationService {
     }
 
     const existingIdx = pres.slides.findIndex(s => this.isAudienceQaPredictionSlide(s));
+    if (existingIdx < 0 && pres.slides.length >= MAX_PRESENTATION_SLIDES) return false;
     const qaSlide = createAudienceQaPredictionSlide(resolvedBundle, 1);
 
     this.pushUndoSnapshot(pres);
