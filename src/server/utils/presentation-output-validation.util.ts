@@ -18,8 +18,7 @@ const VALID_VISUAL_LAYOUTS = new Set([
   'stat-kpi-dashboard',
   'chart-insight',
   'process-timeline',
-  'comparison-table',
-  'scientific-diagram'
+  'comparison-table'
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -111,9 +110,6 @@ export function validateGeneratedPresentationOutput(
     const visualSuggestion = boundedString(slide['visualSuggestion'], 1_000);
     const imageSearchTerms = boundedString(slide['imageSearchTerms'], 180);
     const requestedLayout = boundedString(slide['visualLayout'], 80);
-    const visualLayout = requestedLayout === 'stat-kpi-dashboard' || requestedLayout === 'chart-insight'
-      ? 'bento-grid'
-      : requestedLayout;
     const points = Array.isArray(slide['points'])
       ? slide['points'].map(point => boundedString(point, 500)).filter(Boolean)
       : [];
@@ -149,6 +145,13 @@ export function validateGeneratedPresentationOutput(
       .filter((source): source is string => Boolean(source)))];
 
     const comparisonTable = validateComparisonTable(slide['comparisonTable'], slideNumberExpected);
+    // Never select a visual layout that has no renderable data behind it.
+    const visualLayout = requestedLayout === 'stat-kpi-dashboard' ||
+      requestedLayout === 'chart-insight' ||
+      requestedLayout === 'scientific-diagram' ||
+      (requestedLayout === 'comparison-table' && !comparisonTable)
+      ? 'bento-grid'
+      : requestedLayout;
     const quantitativeText = [
       slideTitle,
       subtitle,
