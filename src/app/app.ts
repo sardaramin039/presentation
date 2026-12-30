@@ -620,7 +620,26 @@ export class AppComponent implements OnInit, OnDestroy {
     const hist = this.historyService.loadHistory(userId);
     this.history.set(hist);
 
-    if (hist.length > 0) {
+    const draft = this.autosaveService.loadDraft(userId);
+    const draftTimestamp = draft?.savedAt
+      ? Date.parse(draft.savedAt)
+      : Date.parse(draft?.presentation.createdAt || '');
+    const latestHistoryTimestamp = Date.parse(hist[0]?.createdAt || '');
+    const draftMatchesLatestHistory = Boolean(draft && hist[0]?.id === draft.presentation.id);
+    const shouldRestoreDraft = Boolean(
+      draft &&
+      (draftMatchesLatestHistory ||
+        !hist[0] ||
+        (Number.isFinite(draftTimestamp) &&
+          (!Number.isFinite(latestHistoryTimestamp) || draftTimestamp >= latestHistoryTimestamp)))
+    );
+
+    if (shouldRestoreDraft && draft) {
+      this.presentationService.setPresentation(draft.presentation);
+      this.presentationService.slideTheme.set(draft.slideTheme);
+      this.presentationService.exportTheme.set(draft.exportTheme);
+      this.executiveSummary.set(this.presentationService.getAssociatedSummary(draft.presentation.id));
+    } else if (hist.length > 0) {
       this.presentationService.setPresentation(hist[0]);
       this.executiveSummary.set(this.presentationService.getAssociatedSummary(hist[0].id));
     }
