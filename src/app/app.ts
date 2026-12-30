@@ -46,6 +46,7 @@ import {
   TransitionStyle
 } from './core/models/presentation.model';
 import { SAMPLE_TOPICS } from './core/constants/app.constants';
+import { buildPresentationSourceContext } from './core/utils/presentation-source-context.util';
 
 // کۆمپۆنێنتی پڕۆژەکان و سەرچاوەکان
 import { MamLibraryDashboardComponent } from './components/mam-library-dashboard/mam-library-dashboard.component';
@@ -396,11 +397,21 @@ export class AppComponent implements OnInit, OnDestroy {
       this.isLoading.set(true);
       this.errorMessage.set('');
 
+      const sourceContext = buildPresentationSourceContext(
+        this.workspaceService.activeProject(),
+        this.topic.trim()
+      );
+
       const pres = await this.presentationService.generatePresentation(
         this.topic.trim(),
         this.academicLevel,
-        this.slideCount
+        this.slideCount,
+        sourceContext.sources
       );
+
+      if (sourceContext.skipReason === 'topic_mismatch' && this.workspaceService.activeProject()?.sources.length) {
+        this.showToast('بابەتی پڕۆژەی توێژینەوە جیاوازە؛ سەرچاوەکانی ئەو پڕۆژەیە بۆ ئەم پرێزنتەیشنە بەکارنەهێنران.');
+      }
 
       const upstreamError = this.presentationService.lastError();
       if (upstreamError) {
