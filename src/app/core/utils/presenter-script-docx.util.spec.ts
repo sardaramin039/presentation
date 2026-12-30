@@ -134,7 +134,7 @@ describe('presenter script DOCX generator', () => {
     expect(documentText).toContain('DOI: 10.1000/example');
     expect(documentText).toContain('کتێبی ڕێبازی توێژینەوە');
     expect(documentText).toContain('Research methods, 2024');
-    expect(documentText.match(/DOI: 10\\.1000\\/example/g)).toHaveLength(1);
+    expect(documentText.split('DOI: 10.1000/example')).toHaveLength(2);
   });
 
   it('removes XML 1.0-illegal characters without damaging valid Unicode text', () => {
