@@ -108,6 +108,7 @@ export function validateGeneratedPresentationOutput(
     const subtitle = boundedString(slide['subtitle'], 500);
     const speakerNotes = boundedString(slide['speakerNotes'], 12_000);
     const visualSuggestion = boundedString(slide['visualSuggestion'], 1_000);
+    const imageSearchTerms = boundedString(slide['imageSearchTerms'], 180);
     const requestedLayout = boundedString(slide['visualLayout'], 80);
     const visualLayout = requestedLayout === 'stat-kpi-dashboard' || requestedLayout === 'chart-insight'
       ? 'bento-grid'
@@ -162,6 +163,7 @@ export function validateGeneratedPresentationOutput(
       speakerNotes,
       visualSuggestion,
       visualLayout,
+      ...(imageSearchTerms ? { imageSearchTerms } : {}),
       sources: safeSources,
       ...(comparisonTable ? { comparisonTable } : {})
     };
