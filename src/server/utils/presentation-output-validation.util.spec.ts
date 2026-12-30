@@ -90,6 +90,18 @@ describe('generated presentation output validation', () => {
     expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/سلایدی کۆتایی/);
   });
 
+  it('falls back to a renderable layout when a table or diagram has no data', () => {
+    const missingTable = makePresentation();
+    missingTable.slides[0]['visualLayout'] = 'comparison-table';
+    const tableResult = validateGeneratedPresentationOutput(missingTable, 2);
+    expect(tableResult.slides[0]['visualLayout']).toBe('bento-grid');
+
+    const unsupportedDiagram = makePresentation();
+    unsupportedDiagram.slides[0]['visualLayout'] = 'scientific-diagram';
+    const diagramResult = validateGeneratedPresentationOutput(unsupportedDiagram, 2);
+    expect(diagramResult.slides[0]['visualLayout']).toBe('bento-grid');
+  });
+
   it('rejects unsupported visual layout names', () => {
     const payload = makePresentation();
     payload.slides[0]['visualLayout'] = 'unknown-layout';
