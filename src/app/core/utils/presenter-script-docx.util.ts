@@ -197,6 +197,34 @@ function buildDocumentXml(presentation: Presentation): string {
       ));
     }
 
+    const slideReferences = [...new Set([
+      ...(Array.isArray(slide.sources) ? slide.sources : []),
+      ...(Array.isArray(slide.citations) ? slide.citations : [])
+    ]
+      .filter((reference): reference is string => typeof reference === 'string')
+      .map(reference => reference.trim())
+      .filter(Boolean))];
+
+    if (slideReferences.length > 0) {
+      parts.push(paragraph('سەرچاوە و ئاماژە زانستییەکان', {
+        style: 'Heading2',
+        bold: true,
+        fontSize: 23,
+        rtl: true,
+        alignment: 'right',
+        keepNext: true,
+        spacingAfter: 100
+      }));
+
+      slideReferences.forEach((reference, referenceIndex) => {
+        parts.push(paragraph(`${referenceIndex + 1}. ${reference}`, {
+          fontSize: 20,
+          alignment: isRtl(reference) ? 'right' : 'left',
+          spacingAfter: 90
+        }));
+      });
+    }
+
     if (index < slides.length - 1) parts.push(pageBreak());
   });
 
