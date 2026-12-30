@@ -94,9 +94,12 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     await mobileNavigation.getByRole('button', { name: 'دروستکردن', exact: true }).click();
   }
   await page.locator('#topic-input').fill('Academic UI workflow test');
-  await page.getByRole('button', { name: 'دروستکردن بە Gemini', exact: true }).click();
+  const generateButton = page.getByRole('button', { name: 'دروستکردن بە Gemini', exact: true });
+  await generateButton.click();
+  // Wait for the async generation request and editor state update before checking the canvas.
+  await expect(generateButton).toBeEnabled({ timeout: 20_000 });
 
-  // On mobile the creation drawer remains the active view after generation.
+  // On mobile the creation drawer may remain the active view after generation.
   // Explicitly return to the canvas before asserting the newly generated slide.
   if (testInfo.project.name === 'mobile-chromium') {
     const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
