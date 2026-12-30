@@ -13,6 +13,8 @@ export class HistoryService {
   private activeCloudUserId: string | null = null;
   private readonly pendingCloudSaveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly inFlightCloudSaves = new Map<string, Promise<void>>();
+  private readonly lastSavedCloudFingerprints = new Map<string, string>();
+  private readonly queuedCloudFingerprints = new Map<string, string>();
 
   readonly cloudSyncState = signal<PresentationCloudSyncState>('idle');
 
@@ -26,6 +28,7 @@ export class HistoryService {
       if (!userId || !key.startsWith(`${userId}:`)) {
         clearTimeout(timer);
         this.pendingCloudSaveTimers.delete(key);
+        this.queuedCloudFingerprints.delete(key);
       }
     }
     this.cloudSyncState.set('idle');
@@ -153,8 +156,29 @@ export class HistoryService {
       ...(snapshot.verifiedReferences ? { verifiedReferences: snapshot.verifiedReferences } : {})
     };
 
+    const fingerprint = JSON.stringify({
+      id: payload.id,
+      userId: payload.userId,
+      title: payload.title,
+      topic: payload.topic,
+      academicLevel: payload.academicLevel,
+      createdAt: payload.createdAt,
+      slides: payload.slides,
+      executiveSummary: payload.executiveSummary,
+      slideTheme: payload.slideTheme,
+      exportTheme: payload.exportTheme,
+      transitionStyle: payload.transitionStyle,
+      annotations: payload.annotations,
+      verifiedReferences: payload.verifiedReferences
+    });
+    if (
+      this.lastSavedCloudFingerprints.get(key) === fingerprint ||
+      this.queuedCloudFingerprints.get(key) === fingerprint
+    ) return;
+
     const existingTimer = this.pendingCloudSaveTimers.get(key);
     if (existingTimer) clearTimeout(existingTimer);
+    this.queuedCloudFingerprints.set(key, fingerprint);
     this.cloudSyncState.set('pending');
 
     const timer = setTimeout(() => {
@@ -167,12 +191,18 @@ export class HistoryService {
 
       void save
         .then(() => {
-          if (this.activeCloudUserId === userId) this.cloudSyncState.set('synced');
+          if (this.activeCloudUserId === userId) {
+            this.lastSavedCloudFingerprints.set(key, fingerprint);
+            this.cloudSyncState.set('synced');
+          }
         })
         .catch(() => {
           if (this.activeCloudUserId === userId) this.cloudSyncState.set('error');
         })
         .finally(() => {
+          if (this.queuedCloudFingerprints.get(key) === fingerprint) {
+            this.queuedCloudFingerprints.delete(key);
+          }
           if (this.inFlightCloudSaves.get(key) === save) {
             this.inFlightCloudSaves.delete(key);
           }
@@ -206,6 +236,8 @@ export class HistoryService {
 
     try {
       await this.cloudDb.deletePresentation(userId, presentationId);
+      this.lastSavedCloudFingerprints.delete(key);
+      this.queuedCloudFingerprints.delete(key);
       if (this.activeCloudUserId === userId) this.cloudSyncState.set('synced');
     } catch (error) {
       if (this.activeCloudUserId === userId) this.cloudSyncState.set('error');
