@@ -66,9 +66,21 @@ app.use('/api', verifyServerAuth, promptGuardMiddleware, aiRouter);
 // ٢. خزمەتکردنی فایلە جێگیرەکان (Static Assets)
 app.use(
   express.static(browserDistFolder, {
-    maxAge: '1y',
+    // Stable public filenames must not be cached for a year or users can keep
+    // seeing stale assets after a release. Content-hashed build assets are immutable.
+    maxAge: '1h',
     index: false,
     redirect: false,
+    setHeaders: (res, filePath) => {
+      const fileName = filePath.split(/[\\/]/).pop() || '';
+      const isContentHashed = /[-.][A-Za-z0-9_-]{8,}\\./.test(fileName);
+      res.setHeader(
+        'Cache-Control',
+        isContentHashed
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=3600'
+      );
+    }
   })
 );
 
