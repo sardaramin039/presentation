@@ -41,10 +41,10 @@ function paragraph(text: string, options: ParagraphOptions = {}): string {
   const rtl = options.rtl ?? isRtl(text);
   const paragraphProperties = [
     options.style ? `<w:pStyle w:val="${options.style}"/>` : '',
-    rtl ? '<w:bidi/>' : '',
-    `<w:jc w:val="${options.alignment ?? (rtl ? 'right' : 'left')}"/>`,
     options.keepNext ? '<w:keepNext/>' : '',
-    `<w:spacing w:after="${options.spacingAfter ?? 160}" w:line="360" w:lineRule="auto"/>`
+    rtl ? '<w:bidi/>' : '',
+    `<w:spacing w:after="${options.spacingAfter ?? 160}" w:line="360" w:lineRule="auto"/>`,
+    `<w:jc w:val="${options.alignment ?? (rtl ? 'right' : 'left')}"/>`
   ].filter(Boolean).join('');
   const runProperties = [
     '<w:rFonts w:ascii="Aptos" w:hAnsi="Aptos" w:eastAsia="Arial" w:cs="Arial"/>',
