@@ -603,7 +603,12 @@ export class AppComponent implements OnInit, OnDestroy {
       this.academicLevel = imported.academicLevel;
       this.slideCount = imported.slides.length;
       const user = this.authService.currentUser();
-      this.history.set(this.historyService.saveToHistory(this.history(), imported, user?.uid));
+      this.history.set(this.historyService.saveToHistory(this.history(), {
+        ...imported,
+        slideTheme: this.presentationService.slideTheme(),
+        exportTheme: this.presentationService.exportTheme(),
+        transitionStyle: imported.transitionStyle || 'fade'
+      }, user?.uid));
       this.autoSaveDraft();
       this.showToast(`پێشکەشکردن بە ${imported.slides.length} سلایدەوە هاوردە کرا`);
     } catch (err) {
