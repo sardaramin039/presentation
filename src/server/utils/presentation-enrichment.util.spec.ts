@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   attachOpenAlexPublicationTrend,
+  enrichSlidesWithLicensedImages,
   searchOpenAlexEvidence,
   searchOpenAlexPublicationTrend,
   searchWikimediaCommonsImage
@@ -143,6 +144,54 @@ describe('presentation enrichment providers', () => {
     }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
 
     expect(await searchWikimediaCommonsImage('laboratory')).toBeNull();
+  });
+
+  it('enriches no more than four slides with unique licensed images and preserves slide text', async () => {
+    const fetchMock = vi.mocked(fetch);
+    fetchMock.mockImplementation(async input => {
+      const url = new URL(String(input));
+      const query = url.searchParams.get('gsrsearch') || 'unknown';
+      const file = query.replace(/\\s+/g, '-');
+      return new Response(JSON.stringify({
+        query: {
+          pages: [{
+            title: 'File:' + file + '.jpg',
+            imageinfo: [{
+              thumburl: 'https://upload.wikimedia.org/' + file + '.jpg',
+              descriptionurl: 'https://commons.wikimedia.org/wiki/File:' + file + '.jpg',
+              thumbmime: 'image/jpeg',
+              extmetadata: {
+                LicenseShortName: { value: 'CC BY-SA 4.0' },
+                LicenseUrl: { value: 'https://creativecommons.org/licenses/by-sa/4.0/' },
+                Artist: { value: 'Photographer ' + file }
+              }
+            }]
+          }]
+        }
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+
+    const slides = Array.from({ length: 5 }, (_, index) => ({
+      title: 'Slide ' + (index + 1),
+      points: ['Original academic point ' + (index + 1), 'Second meaningful point ' + (index + 1)],
+      speakerNotes: 'Original speaker notes remain unchanged.',
+      visualLayout: 'hero-split-image',
+      imageSearchTerms: 'research topic ' + (index + 1),
+      sources: ['Existing source ' + (index + 1)]
+    }));
+
+    const result = await enrichSlidesWithLicensedImages(slides);
+    const enriched = result.filter(slide => Boolean(slide['imageUrl']));
+
+    expect(result).toHaveLength(5);
+    expect(enriched).toHaveLength(4);
+    expect(new Set(enriched.map(slide => slide['imageUrl'])).size).toBe(4);
+    expect(result[4]['imageUrl']).toBeUndefined();
+    expect(result[0]['points']).toEqual(slides[0].points);
+    expect(result[0]['speakerNotes']).toBe(slides[0].speakerNotes);
+    expect(result[0]['sources']).toEqual(slides[0].sources);
+    expect((result[0]['visualData'] as { image: { license: string; attribution: string } }).image)
+      .toMatchObject({ license: 'CC BY-SA 4.0', attribution: expect.stringContaining('Photographer') });
   });
 
   it('builds a publication-count chart only on a literature/research slide', () => {
