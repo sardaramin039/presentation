@@ -57,13 +57,15 @@ export class PptxExportFidelityService {
           p.borderHex = this.normalizeHex(p.borderHex, '4F46E5');
         }
 
-        // 4. Preserve Kurdish RTL orientation for Kurdish text elements
+        // 4. Infer paragraph direction from its actual script, not the app's UI locale.
+        // This keeps Kurdish/Arabic mixed-script paragraphs RTL while English-only
+        // paragraphs remain LTR in the same presentation.
         if (obj.type === 'text' || obj.type === 'citation') {
-          if (p.text && /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(p.text)) {
-            p.rtl = true;
-            if (!p.align || p.align === 'left') {
-              p.align = 'right';
-            }
+          const hasArabicScript = typeof p.text === 'string' &&
+            /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(p.text);
+          p.rtl = hasArabicScript;
+          if (hasArabicScript && (!p.align || p.align === 'left')) {
+            p.align = 'right';
           }
         }
 
@@ -145,7 +147,8 @@ export class PptxExportFidelityService {
               color: data.colorHex.replace('#', ''),
               fontFace: theme.fontFamilyBody || 'Noto Sans Arabic',
               align: data.align,
-              rtlMode: data.direction === 'rtl'
+              rtlMode: data.direction === 'rtl' ||
+                (data.direction !== 'ltr' && /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(data.text))
             });
           } else if (element.kind === 'chart') {
             const data: ChartElement = element.data;
@@ -179,8 +182,8 @@ export class PptxExportFidelityService {
             const data: TableElement = element.data;
 
             const tableRows = [
-              data.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: exportSpec.language !== 'en', align: 'right' as const } })),
-              ...data.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: exportSpec.language !== 'en', align: 'right' as const } })))
+              data.headers.map(h => ({ text: h, options: { bold: true, fill: '1E293B', color: 'FFFFFF', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(h), align: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(h) ? 'right' as const : 'left' as const } })),
+              ...data.rows.map(row => row.map(cell => ({ text: String(cell), options: { color: '334155', fontFace: theme.fontFamilyBody || 'Noto Sans Arabic', rtlMode: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(h), align: /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(h) ? 'right' as const : 'left' as const } })))
             ];
 
             slide.addTable(tableRows, {
