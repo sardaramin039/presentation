@@ -82,6 +82,18 @@ These checks prove install, lint, automated tests, and Angular production compil
 - PPTX fonts are referenced, not embedded. Recipients need Noto Sans Arabic installed (or PowerPoint may substitute another font).
 - Real PowerPoint/LibreOffice rendering, mobile viewer fidelity, and selectable/searchable PDF output have not been qualified end-to-end.
 
+### Phase 10 — Firebase emulator integration and browser E2E
+
+- Added an emulator-only Firebase CLI configuration. It loads the repository's existing `firestore.rules` and starts isolated Authentication and Cloud Firestore emulators under the `demo-presentation` demo project. No production Firebase project, billing account, service-account credential, or live user data is used by this workflow.
+- Added integration checks using the Firebase Web SDK against the real Auth and Firestore emulator processes. The checks cover verified/unverified accounts, owner profile access, owner presentation create/read/list/delete, cross-user read/write denial, protected role and billing fields, immutable creation timestamps, workspace ownership, and deletion-marker isolation.
+- Added Playwright browser smoke/E2E coverage on desktop and mobile Chromium for the editor's Sorani RTL shell, topic input, academic-level selection, slide-count control, sample-topic disclosure, and generate-button readiness.
+- The browser workflow uses a temporary `demo-presentation` client configuration and stubs only the read-only quota HTTP response. It does not call Gemini or claim that presentation generation, OAuth sign-in, export, or production deployment has been end-to-end qualified.
+- Verification tools are installed transiently in CI with pinned versions; `package.json` and `package-lock.json` remain unchanged.
+
+**Critical named-database limitation:** the application config targets a named Firestore database, while the current Firestore Emulator does not fully enforce configured rules on implicitly-created named databases (those can run with open rules). To avoid a false green security result, rule tests target the emulator's `(default)` database, loading the same `firestore.rules` source. This validates rule logic but does **not** prove the deployed named-database rules, its indexes, Cloud Run IAM, or production network access. A staging Firebase project with the same named database is still required for that release gate. See the [Firebase Emulator Firestore limitations](https://firebase.google.com/docs/emulator-suite/connect_firestore).
+
+**Initial status:** implementation has been added to the feature branch; the new CI job must complete successfully before any test result is reported as passing.
+
 ## Remaining production release gates
 
 - **Firebase / Firestore:** deploy and test the exact rules with the Firestore emulator or isolated production-like project; verify Cloud Run metadata identity and least-privilege IAM; test multi-device conflicts, deletion, offline recovery, and backup/restore.
