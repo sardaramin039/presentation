@@ -374,6 +374,27 @@ export class EditablePptxObjectModelService {
         });
       }
 
+      const imageCredit = slide.visualData?.image;
+      if (imageCredit?.attribution && imageCredit.license && imageCredit.sourceUrl) {
+        slideObjects.push({
+          id: `slide_${index}_image_credit`,
+          type: 'citation',
+          isNativeEditable: true,
+          properties: {
+            xPct: 5,
+            yPct: 81,
+            wPct: 30,
+            hPct: 8,
+            text: `وێنە: ${imageCredit.attribution} — ${imageCredit.license} — ${imageCredit.sourceUrl}`,
+            fontPt: 7,
+            colorHex: theme.bodyText,
+            fontFace: theme.font,
+            align: 'right',
+            rtl: true
+          }
+        });
+      }
+
       const slideTiming = timingSchedule.entries[index];
       const suggestedMinutesText = slideTiming
         ? `کاتی پێشنیارکراو: ${formatSuggestedMinutes(slideTiming.allocatedSeconds)} (${slideTiming.formattedDuration})`
