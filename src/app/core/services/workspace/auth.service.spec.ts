@@ -70,6 +70,16 @@ describe('AuthService', () => {
     expect(service.isAuthenticated()).toBe(false);
   });
 
+  it('does not warn when an anonymous quota snapshot is unavailable', async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const service = runInInjectionContext(browserInjector, () => new AuthService());
+
+    await service.refreshQuotaFromServer();
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('should handle SSR mode safely without hanging', () => {
     const service = runInInjectionContext(serverInjector, () => new AuthService());
     expect(service.isLoading()).toBe(false);
