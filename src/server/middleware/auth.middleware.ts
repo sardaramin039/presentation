@@ -108,8 +108,8 @@ export async function verifyFirebaseIdToken(
     return { valid: false, reason: 'MISSING_TOKEN' };
   }
 
-  // --- Test Mock Token Overrides (Strictly disabled in production) ---
-  if (process.env['NODE_ENV'] !== 'production') {
+  // Test-only mock tokens must never be enabled by an unset or unexpected NODE_ENV.
+  if (process.env['NODE_ENV'] === 'test') {
     if (token.startsWith('test-valid-token-')) {
       const uid = token.replace('test-valid-token-', '');
       return { valid: true, uid: uid || 'test-user-123', email: 'test@example.com', emailVerified: true };
