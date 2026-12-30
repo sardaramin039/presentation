@@ -73,7 +73,7 @@ app.use(
     redirect: false,
     setHeaders: (res, filePath) => {
       const fileName = filePath.split(/[\\/]/).pop() || '';
-      const isContentHashed = /[-.][A-Za-z0-9_-]{8,}\\./.test(fileName);
+      const isContentHashed = /[-.][A-Za-z0-9_-]{8,}\./.test(fileName);
       res.setHeader(
         'Cache-Control',
         isContentHashed
