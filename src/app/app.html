@@ -241,15 +241,15 @@
                         class="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-amber-100 leading-relaxed focus:border-amber-500/70 outline-none resize-none"
                         placeholder="یاداشت بۆ خۆت..."></textarea>
                     </label>
-                    <button type="button" (click)="presentationService.addTimingScheduleSlide(); closeMobileControls()"
+                    <button type="button" (click)="presentationService.addTimingScheduleSlide(); closeMobileControls()" [disabled]="!presentationService.hasTimingScheduleSlide() && !presentationService.canAddSlide()"
                       class="w-full text-start px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 text-[11px] font-medium border border-slate-800 cursor-pointer">
                       {{ presentationService.hasTimingScheduleSlide() ? 'نوێکردنەوەی سلایدی خشتەی کات' : '+ زیادکردنی سلایدی خشتەی کات' }}
                     </button>
-                    <button type="button" (click)="addOrOpenAudienceQaSlide(); closeMobileControls()"
+                    <button type="button" (click)="addOrOpenAudienceQaSlide(); closeMobileControls()" [disabled]="!presentationService.hasAudienceQaSlide() && !presentationService.canAddSlide()"
                       class="w-full text-start px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 text-[11px] font-medium border border-slate-800 cursor-pointer">
                       {{ presentationService.hasAudienceQaSlide() ? 'نوێکردنەوەی سلایدی ٥ پرسیار و وەڵام' : '+ سلایدی ٥ پرسیار و وەڵام' }}
                     </button>
-                    <button type="button" (click)="presentationService.addClosingQaSlide(); closeMobileControls()"
+                    <button type="button" (click)="presentationService.addClosingQaSlide(); closeMobileControls()" [disabled]="!presentationService.hasClosingQaSlide() && !presentationService.canAddSlide()"
                       class="w-full text-start px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 text-[11px] font-medium border border-slate-800 cursor-pointer">
                       {{ presentationService.hasClosingQaSlide() ? 'چوون بۆ سلایدی سوپاس و Q&amp;A' : '+ سلایدی سوپاس و Q&amp;A' }}
                     </button>
