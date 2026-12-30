@@ -18,7 +18,8 @@ const VALID_VISUAL_LAYOUTS = new Set([
   'stat-kpi-dashboard',
   'chart-insight',
   'process-timeline',
-  'comparison-table'
+  'comparison-table',
+  'scientific-diagram'
 ]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
