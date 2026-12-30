@@ -2,7 +2,6 @@ import { Injectable, PLATFORM_ID, inject, signal, computed } from '@angular/core
 import { isPlatformBrowser } from '@angular/common';
 import { User } from 'firebase/auth';
 import { UserProfile, TrialStatus } from '../../models/auth.model';
-import { SecureStorageUtils } from '../../utils/secure-storage.utils';
 import { initAuth, googleSignIn, logoutUser } from './firebase-auth-client';
 import { TRIAL_CONFIG } from '../../constants/app.constants';
 
@@ -12,8 +11,6 @@ import { TRIAL_CONFIG } from '../../constants/app.constants';
 export class AuthService {
   private readonly platformId = inject(PLATFORM_ID);
   private readonly isBrowser = isPlatformBrowser(this.platformId);
-
-  private static readonly AUTH_STORAGE_KEY = 'kurdish_ai_authenticated_profile';
 
   // بەڕێوەبردنی دۆخی بەکارهێنەر بە Angular Signals
   private readonly currentUserSignal = signal<UserProfile | null>(null);
@@ -30,32 +27,24 @@ export class AuthService {
   readonly quotaStatus = this.quotaStatusSignal.asReadonly();
 
   // بەڕێوەبردنی کلاود و پاشکۆکانی گەڕانەوە (Callbacks)
-  private readonly authSuccessCallbacks: ((user: User, token: string) => void)[] = [];
+  private readonly authSuccessCallbacks: ((user: User, token: string | null) => void)[] = [];
   private readonly authFailureCallbacks: (() => void)[] = [];
   private rawFirebaseUser: User | null = null;
   private currentAccessToken: string | null = null;
 
   constructor() {
     if (this.isBrowser) {
-      this.restoreCachedSession();
+      // Firebase Auth is the source of truth. Remove the legacy client-side
+      // profile cache, which previously contained an OAuth access token.
+      try {
+        localStorage.removeItem('kurdish_ai_authenticated_profile');
+      } catch {
+        // Storage may be unavailable in hardened/private browser contexts.
+      }
       this.initFirebaseAuthListener();
     } else {
       // لە دۆخی SSR ڕاستەوخۆ بارکردن دەوەستێنرێت تا هەڵە ڕوونەدات
       this.loadingSignal.set(false);
-    }
-  }
-
-  /**
-   * بارکردنەوەی هەژماری بەکارهێنەر لە کۆگای پارێزراو بۆ خێراکردنی نیشاندان
-   */
-  private async restoreCachedSession(): Promise<void> {
-    try {
-      const cached = await SecureStorageUtils.getSecureItem<UserProfile>(AuthService.AUTH_STORAGE_KEY);
-      if (cached && !this.currentUserSignal()) {
-        this.currentUserSignal.set(cached);
-      }
-    } catch (err) {
-      console.warn('شکست لە هێنانەوەی زانیاری پارێزراو:', err);
     }
   }
 
@@ -65,7 +54,7 @@ export class AuthService {
   private initFirebaseAuthListener(): void {
     try {
       initAuth(
-        (user: User, token: string) => {
+        (user: User, token: string | null) => {
           this.rawFirebaseUser = user;
           this.currentAccessToken = token;
 
@@ -80,7 +69,6 @@ export class AuthService {
 
           this.currentUserSignal.set(profile);
           this.loadingSignal.set(false);
-          SecureStorageUtils.saveSecureItem(AuthService.AUTH_STORAGE_KEY, profile);
           void this.refreshQuotaFromServer();
 
           for (const cb of this.authSuccessCallbacks) {
@@ -92,7 +80,6 @@ export class AuthService {
           this.currentAccessToken = null;
           this.currentUserSignal.set(null);
           this.loadingSignal.set(false);
-          SecureStorageUtils.clearSecureItem(AuthService.AUTH_STORAGE_KEY);
           void this.refreshQuotaFromServer();
 
           for (const cb of this.authFailureCallbacks) {
@@ -132,7 +119,6 @@ export class AuthService {
       };
 
       this.currentUserSignal.set(profile);
-      await SecureStorageUtils.saveSecureItem(AuthService.AUTH_STORAGE_KEY, profile);
       void this.refreshQuotaFromServer();
 
       for (const cb of this.authSuccessCallbacks) {
@@ -164,7 +150,6 @@ export class AuthService {
       console.error('هەڵە لە دەرچوونی بەکارهێنەر:', err);
     }
 
-    SecureStorageUtils.clearSecureItem(AuthService.AUTH_STORAGE_KEY);
     this.rawFirebaseUser = null;
     this.currentAccessToken = null;
     this.currentUserSignal.set(null);

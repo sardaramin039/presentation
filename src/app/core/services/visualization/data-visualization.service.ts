@@ -180,9 +180,9 @@ export class DataVisualizationService {
             datasetId: dataset.id,
             evidenceId: dataset.sourceEvidenceId || 'evidence_root',
             sourceId: dataset.sourceCitationId || 'source_root',
-            providerName: 'Academic Research Engine',
-            verificationStatus: 'verified',
-            traceabilityPath: `Request(${request.id}) -> Dataset(${dataset.id}) -> Evidence(${dataset.sourceEvidenceId || 'direct'})`
+            providerName: 'No registry confirmation',
+            verificationStatus: 'unverified',
+            traceabilityPath: `Request(${request.id}) -> Dataset(${dataset.id}) -> No verified source/evidence link`
           }
         ];
 

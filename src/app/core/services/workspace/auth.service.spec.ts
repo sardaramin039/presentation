@@ -12,10 +12,11 @@ const mockFirebaseUser = {
   email: 'researcher@univ.krd',
   displayName: 'د. ئاراس ئەحمەد',
   photoURL: 'https://avatar.com/photo.jpg',
-  emailVerified: true
+  emailVerified: true,
+  getIdToken: vi.fn().mockResolvedValue('firebase-id-token')
 } as unknown as User;
 
-let registeredAuthSuccessCb: ((user: User, token: string) => void) | null = null;
+let registeredAuthSuccessCb: ((user: User, token: string | null) => void) | null = null;
 let registeredAuthFailureCb: (() => void) | null = null;
 
 vi.mock('./firebase-auth-client', () => ({
@@ -101,6 +102,18 @@ describe('AuthService', () => {
       expect(service.isAuthenticated()).toBe(false);
       expect(service.getAccessToken()).toBeNull();
     }
+  });
+
+  it('should restore a Firebase session when no Google OAuth token is cached', async () => {
+    const service = runInInjectionContext(browserInjector, () => new AuthService());
+
+    expect(registeredAuthSuccessCb).not.toBeNull();
+    registeredAuthSuccessCb?.(mockFirebaseUser, null);
+
+    expect(service.currentUser()?.uid).toBe('user_123');
+    expect(service.isAuthenticated()).toBe(true);
+    expect(service.getAccessToken()).toBeNull();
+    await expect(service.getIdToken()).resolves.toBe('firebase-id-token');
   });
 
   it('should reset user signal and clear session on signOutUser', async () => {
