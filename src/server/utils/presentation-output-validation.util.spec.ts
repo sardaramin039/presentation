@@ -10,7 +10,7 @@ function makeSlide(slideNumber: number, title = 'Slide ' + slideNumber): Record<
     title,
     subtitle: slideNumber === 2 ? 'سوپاس و پرسیار و وەڵام' : undefined,
     points: ['یەکەم خاڵی زانستی', 'دووەم خاڵی زانستی'],
-    speakerNotes: 'ئەمە وتەی پێشکەشکاری زانستییە بۆ ڕوونکردنەوەی ناوەڕۆک.',
+    speakerNotes: 'لەم سلایدەدا چەمکی سەرەکی بە شێوەیەکی ڕوون و ئەکادیمی پێشکەش دەکرێت. سەرەتا پێناسەی بابەتەکە دەخەینەڕوو و پاشان پەیوەندیی نێوان خاڵەکان ڕوون دەکەینەوە. ئەم شیکردنەوەیە گرنگیی هەر بەشێک و کاریگەریی ئەو لەسەر تێگەیشتنی گشتی دیاری دەکات. لە کۆتاییدا ئەنجامی ئەم باسە بە سلایدی دواتر دەبەستینەوە.',
     visualSuggestion: 'هێڵکارییەکی ڕوون و پەیوەندیدار بە بابەتەکە',
     visualLayout: 'bento-grid',
     sources: ['سەرچاوەی ڕاستەقینەی A', 'سەرچاوەی ساختەی B']
@@ -75,6 +75,15 @@ describe('generated presentation output validation', () => {
     const shortPoints = makePresentation();
     shortPoints.slides[0]['points'] = ['کورت', 'خاڵی دووەم'];
     expect(() => validateGeneratedPresentationOutput(shortPoints, 2)).toThrow(/بەمانا/);
+  });
+
+  it('rejects underdeveloped narration on a content slide', () => {
+    const payload = makePresentation();
+    payload.slides.splice(1, 0, makeSlide(2, 'Middle content slide'));
+    payload.slides[2] = makeSlide(3, 'سوپاس و گفتوگۆ');
+    payload.slides[1]['speakerNotes'] =
+      'ئەمە تێبینییەکی کورتە بۆ سلایدی ناوەڕاست و بەس نییە بۆ پێشکەشکردنی تەواو.';
+    expect(() => validateGeneratedPresentationOutput(payload, 3)).toThrow(/لانیکەم 40 وشە/);
   });
 
   it('requires substantial speaker notes rather than a placeholder sentence', () => {
