@@ -96,6 +96,13 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
   await page.locator('#topic-input').fill('Academic UI workflow test');
   await page.getByRole('button', { name: 'دروستکردن بە Gemini', exact: true }).click();
 
+  // On mobile the creation drawer remains the active view after generation.
+  // Explicitly return to the canvas before asserting the newly generated slide.
+  if (testInfo.project.name === 'mobile-chromium') {
+    const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    await mobileNavigation.getByRole('button', { name: 'سلایدەکان', exact: true }).click();
+  }
+
   await expect(page.getByText('Verified UI slide 1', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Thank You — Questions and Answers', { exact: true }).first()).toBeVisible();
 
