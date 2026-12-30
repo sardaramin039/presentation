@@ -33,6 +33,7 @@ jobs:
           cache: npm
 
       - name: Install locked dependencies
+        id: install-dependencies
         run: npm ci --no-audit --no-fund
 
       - name: Run ESLint
@@ -47,7 +48,7 @@ jobs:
       # Keep the security gate visible, but do not skip lint, tests or the
       # production build when the dependency audit finds advisories.
       - name: Audit dependency vulnerabilities
-        if: always()
+        if: ${{ !cancelled() && steps.install-dependencies.outcome == 'success' }}
         run: npm audit --audit-level=high
 
   firebase-emulator-e2e:
