@@ -81,14 +81,7 @@ export class HistoryService {
     } catch {
       clone = { ...updatedPres, updatedAt: new Date().toISOString() };
     }
-    const idx = history.findIndex(h => h.id === updatedPres.id);
-    let updatedHistory: Presentation[];
-    if (idx !== -1) {
-      updatedHistory = [...history];
-      updatedHistory[idx] = clone;
-    } else {
-      updatedHistory = [clone, ...history].slice(0, 10);
-    }
+    const updatedHistory = [clone, ...history.filter(item => item.id !== updatedPres.id)].slice(0, 10);
     this.persistHistory(updatedHistory, userId);
     return updatedHistory;
   }
