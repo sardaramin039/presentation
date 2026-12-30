@@ -169,6 +169,14 @@ export function validateGeneratedPresentationOutput(
     };
   });
 
+  if (allowedSources.size > 0 && !validatedSlides.some(slide =>
+    Array.isArray(slide['sources']) && (slide['sources'] as string[]).length > 0
+  )) {
+    throw new PresentationOutputValidationError(
+      'تۆماری سەرچاوەی بەردەست هەیە، بەڵام هیچ سلایدێک بە سەرچاوەی پشتگیری نەکراوە.'
+    );
+  }
+
   const lastSlide = validatedSlides[validatedSlides.length - 1];
   const closingText = (String(lastSlide['title'] ?? '') + ' ' + String(lastSlide['subtitle'] ?? '')).toLocaleLowerCase();
   if (!/سوپاس|پرسیار\s*و\s*وەڵام|q\s*&\s*a|گفتوگۆی\s*کۆتایی/.test(closingText)) {
