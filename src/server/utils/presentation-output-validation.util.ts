@@ -53,31 +53,11 @@ function validateComparisonTable(raw: unknown, slideNumber: number): Record<stri
   return { headers, rows };
 }
 
-function validateDataStats(raw: unknown, slideNumber: number): Record<string, unknown>[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  if (raw.length > 8) {
-    throw new PresentationOutputValidationError('ژمارەی داتاکانی سلایدی ' + slideNumber + ' لە سنوور زیاترە.');
-  }
-
-  const stats = raw.map((item, index) => {
-    if (!isRecord(item)) {
-      throw new PresentationOutputValidationError('داتای ژمارە ' + (index + 1) + ' لە سلایدی ' + slideNumber + ' نادروستە.');
-    }
-    const label = boundedString(item['label'], 100);
-    const value = boundedString(item['value'], 60);
-    const change = boundedString(item['change'], 60);
-    if (!label || !value) {
-      throw new PresentationOutputValidationError('خانەکانی داتای سلایدی ' + slideNumber + ' بەتاڵن.');
-    }
-    return { label, value, ...(change ? { change } : {}) };
-  });
-
-  return stats.length > 0 ? stats : undefined;
-}
-
 /**
- * Reject incomplete/structurally inconsistent AI output and return an explicit
- * allowlist only. Unknown model properties are never forwarded to the browser.
+ * Rejects incomplete/structurally inconsistent AI output and returns an explicit
+ * allowlist only. The current generation API accepts bibliography strings, not
+ * a structured, verified dataset; therefore model-generated numeric statistics
+ * cannot be grounded and are deliberately never forwarded to the browser.
  */
 export function validateGeneratedPresentationOutput(
   raw: unknown,
@@ -96,6 +76,7 @@ export function validateGeneratedPresentationOutput(
   const slides = raw['slides'];
   if (
     !Number.isInteger(expectedSlideCount) ||
+    expectedSlideCount < 1 ||
     expectedSlideCount > 15 ||
     !Array.isArray(slides) ||
     slides.length !== expectedSlideCount
@@ -127,7 +108,10 @@ export function validateGeneratedPresentationOutput(
     const subtitle = boundedString(slide['subtitle'], 500);
     const speakerNotes = boundedString(slide['speakerNotes'], 12_000);
     const visualSuggestion = boundedString(slide['visualSuggestion'], 1_000);
-    const visualLayout = boundedString(slide['visualLayout'], 80);
+    const requestedLayout = boundedString(slide['visualLayout'], 80);
+    const visualLayout = requestedLayout === 'stat-kpi-dashboard' || requestedLayout === 'chart-insight'
+      ? 'bento-grid'
+      : requestedLayout;
     const points = Array.isArray(slide['points'])
       ? slide['points'].map(point => boundedString(point, 500)).filter(Boolean)
       : [];
@@ -144,7 +128,7 @@ export function validateGeneratedPresentationOutput(
     if (!visualSuggestion) {
       throw new PresentationOutputValidationError('پێشنیاری دیزاینی سلایدی ' + slideNumberExpected + ' نادروستە.');
     }
-    if (!VALID_VISUAL_LAYOUTS.has(visualLayout)) {
+    if (!VALID_VISUAL_LAYOUTS.has(requestedLayout)) {
       throw new PresentationOutputValidationError('شێوازی دیزاینی سلایدی ' + slideNumberExpected + ' ناسراو نییە.');
     }
 
@@ -155,7 +139,6 @@ export function validateGeneratedPresentationOutput(
       .filter((source): source is string => Boolean(source)))];
 
     const comparisonTable = validateComparisonTable(slide['comparisonTable'], slideNumberExpected);
-    const dataStats = validateDataStats(slide['dataStats'], slideNumberExpected);
 
     return {
       slideNumber: slideNumberExpected,
@@ -166,8 +149,7 @@ export function validateGeneratedPresentationOutput(
       visualSuggestion,
       visualLayout,
       sources: safeSources,
-      ...(comparisonTable ? { comparisonTable } : {}),
-      ...(dataStats ? { dataStats } : {})
+      ...(comparisonTable ? { comparisonTable } : {})
     };
   });
 
