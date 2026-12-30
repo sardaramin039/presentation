@@ -42,3 +42,14 @@ This CI result verifies build and automated tests only. It does **not** verify t
 - Run integration tests against a Firestore emulator or isolated test database, including transaction contention and multiple server instances.
 - Confirm proxy identity behavior for anonymous quota reads in the actual hosting environment before enabling any trusted proxy configuration.
 - Add provider token/cost attribution if request-weight budgets are insufficient for the intended billing model.
+## Named Firestore database release gate
+
+The application Firebase configuration selects a named database rather than the default database. The Firebase Emulator Suite currently does not emulate multiple Firestore databases in one emulator instance; its startup log explicitly warns that multiple databases are unsupported. Therefore the CI Auth/Firestore integration test intentionally targets the default database with the checked-in deny-by-default rules. It verifies the rules logic in the supported emulator mode, but it does **not** prove that the application's named production database has those rules deployed.
+
+Before production release, an operator must independently verify that:
+- The named database ID configured for the application exists in the intended Firebase project.
+- The checked-in firestore.rules (or an audited equivalent) is deployed to that exact named database, not only to the default database.
+- Server-side quota access is scoped to the same named database and the Cloud Run service identity has only the required IAM permissions.
+- A staging/live integration test confirms owner access, cross-user denial, unverified-user denial, and protected billing/quota fields against the named database.
+
+Do not interpret a green emulator workflow as evidence that these production checks passed.
