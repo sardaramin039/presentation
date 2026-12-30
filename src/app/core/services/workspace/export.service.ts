@@ -22,6 +22,10 @@ import {
   formatPresentationMarkdown,
   sanitizeExportFilename
 } from '../../utils/presentation-extras.util';
+import {
+  buildPresenterScriptDocx,
+  presenterScriptDocxMimeType
+} from '../../utils/presenter-script-docx.util';
 
 /**
  * Download openly licensed Commons thumbnails before export so the PPTX/PDF
@@ -317,6 +321,16 @@ export class ExportService {
       out += `\n`;
     });
     return out;
+  }
+
+  /**
+   * هەناردەکردنی وتەی پێشکەشکار بۆ DOCX؛ هەر سلایدێک لە لاپەڕەیەکی جیاواز.
+   */
+  exportSpeakerNotesToDocx(presentation: Presentation): Uint8Array {
+    const bytes = buildPresenterScriptDocx(presentation);
+    const filename = `${sanitizeExportFilename(presentation.title, 'presentation')}_وتەی_پێشکەشکار.docx`;
+    downloadBlobFile(bytes, filename, presenterScriptDocxMimeType);
+    return bytes;
   }
 
   exportPrepGuideToTextFile(
