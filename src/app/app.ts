@@ -361,7 +361,10 @@ export class AppComponent implements OnInit, OnDestroy {
       const user = this.authService.currentUser();
       this.history.set(this.historyService.updateInHistory(this.history(), {
         ...pres,
-        executiveSummary: summary
+        executiveSummary: summary,
+        slideTheme: this.presentationService.slideTheme(),
+        exportTheme: this.presentationService.exportTheme(),
+        transitionStyle: pres.transitionStyle || 'fade'
       }, user?.uid));
       this.autoSaveDraft();
     } catch (err: unknown) {
@@ -434,7 +437,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
       // Update History
       const user = this.authService.currentUser();
-      const updatedHistory = this.historyService.saveToHistory(this.history(), pres, user?.uid);
+      const updatedHistory = this.historyService.saveToHistory(this.history(), {
+        ...pres,
+        slideTheme: this.presentationService.slideTheme(),
+        exportTheme: this.presentationService.exportTheme(),
+        transitionStyle: pres.transitionStyle || 'fade'
+      }, user?.uid);
       this.history.set(updatedHistory);
 
       // Update active workspace project data
@@ -460,7 +468,10 @@ export class AppComponent implements OnInit, OnDestroy {
       if (summary) {
         this.history.set(this.historyService.updateInHistory(this.history(), {
           ...pres,
-          executiveSummary: summary
+          executiveSummary: summary,
+          slideTheme: this.presentationService.slideTheme(),
+          exportTheme: this.presentationService.exportTheme(),
+          transitionStyle: pres.transitionStyle || 'fade'
         }, user?.uid));
       }
       this.autoSaveDraft();
@@ -494,6 +505,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   loadHistoryItem(item: Presentation): void {
     this.presentationService.setPresentation(item);
+    if (item.slideTheme) this.presentationService.slideTheme.set(item.slideTheme);
+    if (item.exportTheme) this.presentationService.exportTheme.set(item.exportTheme);
     this.topic = item.topic;
     this.academicLevel = item.academicLevel;
     this.slideCount = item.slides.length;
@@ -682,6 +695,15 @@ export class AppComponent implements OnInit, OnDestroy {
         updatedAt: cloud.updatedAt,
         slides: cloud.slides,
         ...(cloud.executiveSummary ? { executiveSummary: cloud.executiveSummary } : {}),
+        ...(cloud.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(cloud.slideTheme)
+          ? { slideTheme: cloud.slideTheme as SlideTheme }
+          : {}),
+        ...(cloud.exportTheme && ['professional', 'academic', 'creative'].includes(cloud.exportTheme)
+          ? { exportTheme: cloud.exportTheme as ExportTheme }
+          : {}),
+        ...(cloud.transitionStyle && ['fade', 'slide', 'push'].includes(cloud.transitionStyle)
+          ? { transitionStyle: cloud.transitionStyle as TransitionStyle }
+          : {}),
         ...(cloud.annotations ? { annotations: cloud.annotations } : {}),
         ...(cloud.verifiedReferences ? { verifiedReferences: cloud.verifiedReferences } : {})
       };
@@ -729,10 +751,12 @@ export class AppComponent implements OnInit, OnDestroy {
       const latest = hist[0];
       const cloudRecord = cloudRecords.find(record => record.id === latest.id);
       this.presentationService.setPresentation(latest);
-      if (cloudRecord?.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(cloudRecord.slideTheme)) {
+      if (latest.slideTheme) this.presentationService.slideTheme.set(latest.slideTheme);
+      else if (cloudRecord?.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(cloudRecord.slideTheme)) {
         this.presentationService.slideTheme.set(cloudRecord.slideTheme as SlideTheme);
       }
-      if (cloudRecord?.exportTheme && ['professional', 'academic', 'creative'].includes(cloudRecord.exportTheme)) {
+      if (latest.exportTheme) this.presentationService.exportTheme.set(latest.exportTheme);
+      else if (cloudRecord?.exportTheme && ['professional', 'academic', 'creative'].includes(cloudRecord.exportTheme)) {
         this.presentationService.exportTheme.set(cloudRecord.exportTheme as ExportTheme);
       }
       this.executiveSummary.set(
@@ -771,6 +795,9 @@ export class AppComponent implements OnInit, OnDestroy {
     const transitionStyle = pres.transitionStyle || 'fade';
     const presentationSnapshot: Presentation = {
       ...pres,
+      slideTheme,
+      exportTheme,
+      transitionStyle,
       ...(executiveSummary ? { executiveSummary } : {})
     };
 
