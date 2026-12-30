@@ -62,7 +62,7 @@ describe('slide refinement validation', () => {
       title: 'ناونیشانی چاککراو',
       subtitle: 'ژێرناونیشانی نوێ',
       points: ['خاڵی چاککراو'],
-      speakerNotes: 'ئەمە وتەی پێشکەشکارە بۆ ڕوونکردنەوەی زانستی و پەیوەندیی خاڵەکان. '.repeat(15),
+      speakerNotes: 'ئەمە وتەی پێشکەشکارە بۆ ڕوونکردنەوەی زانستی و پەیوەندیی خاڵەکان. '.repeat(15).trim().slice(0, 12_000),
       visualSuggestion: 'دیزاینی چاککراو',
       sources: ['Doe, 2022']
     });
