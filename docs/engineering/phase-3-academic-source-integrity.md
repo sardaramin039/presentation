@@ -38,18 +38,15 @@ OpenAlex allows basic requests without a key, but its current keyless daily budg
 
 ## Tests and verification evidence
 
-- Focused TypeScript semantic check passed for the registry metadata utility, provider contracts, metadata normalizer, Crossref/OpenAlex services, and source-verification service using local type declarations for unavailable Angular/RxJS packages.
-- TypeScript transpile/parse check passed for all changed TypeScript files.
-- A Node runtime harness passed ten registry-match cases, including exact match, mismatched DOI/title, same-surname/different-given-name conflict, abbreviated given-name match, reordered title, incomplete metadata, and comma-ordered author names.
-- Focused Vitest specs were added for registry matching, provider mapping/cache, verification status, source discovery configuration, and visualization provenance. They could not be executed in this environment because `npm ci --offline` failed when the local npm cache did not contain `zod-to-json-schema-3.25.2.tgz`.
-- The Crossref DOI endpoint shape was checked against Crossref's current official quick-start documentation, but live requests from this application, HTTP CORS headers, and end-to-end browser behavior remain unverified. The container has no outbound DNS/network access.
-- Full Angular build, full Vitest suite, and ESLint remain unverified in this environment. `npm ci --offline` failed because the local npm cache lacked `zod-to-json-schema-3.25.2.tgz`.
+- Focused TypeScript semantic checks and a local runtime harness were used during implementation for registry identity matching, provider mapping/cache, verification status, and source discovery behavior.
+- Focused Vitest specs cover registry matching, provider mapping/cache, verification status, source discovery configuration, and visualization provenance.
+- The full GitHub Actions CI run has since passed: `npm ci --no-audit --no-fund`, `npm run lint`, all 269 Vitest tests across 69 test files, and the Angular production build.
+- The successful CI run does not constitute a live Crossref/OpenAlex connectivity test from the deployed application. Live HTTP/CORS behavior, rate-limit handling against the providers, and full browser end-to-end behavior remain unverified.
 
-## Not included
+## Not included / remaining work
 
 - Full-text retrieval or claim-level evidence verification.
 - A shared distributed cache/rate limiter across multiple Cloud Run instances.
 - OpenAlex API-key setup or a backend proxy for that key.
 - ISBN catalogue matching across library registries.
-- A successful GitHub push/commit/PR. The connected GitHub App does not currently have this repository in its installation selection.
-
+- Live provider smoke tests from the deployment environment and operational monitoring.
