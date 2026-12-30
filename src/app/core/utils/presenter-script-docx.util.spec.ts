@@ -92,6 +92,35 @@ describe('presenter script DOCX generator', () => {
     expect(document).toContain('<w:rtl/>');
   });
 
+  it('preserves speaker-note whitespace and keeps embedded English in an LTR run', () => {
+    const presentation = makePresentation([{
+      speakerNotes: '  دەقی کوردی و English 2026  \n\nکۆتایی  '
+    }]);
+    const entries = readStoredZipEntries(buildPresenterScriptDocx(presentation));
+    const document = entries.get('word/document.xml') || '';
+    const englishRun = document.match(
+      /<w:r><w:rPr>(.*?)<\\/w:rPr><w:t xml:space="preserve">([^<]*English 2026[^<]*)<\\/w:t><\\/w:r>/
+    );
+
+    expect(document).toContain('<w:t xml:space="preserve">  دەقی کوردی و </w:t>');
+    expect(englishRun).toBeTruthy();
+    expect(englishRun?.[1]).not.toContain('<w:rtl/>');
+    expect(document).toContain('<w:t xml:space="preserve">کۆتایی  </w:t>');
+  });
+
+  it('removes XML 1.0-illegal characters without damaging valid Unicode text', () => {
+    const presentation = makePresentation([{
+      speakerNotes: 'بەڵگە A\\u0001B\\ufffe و 👩‍🔬'
+    }]);
+    const entries = readStoredZipEntries(buildPresenterScriptDocx(presentation));
+    const document = entries.get('word/document.xml') || '';
+
+    expect(document).toContain('AB');
+    expect(document).toContain('👩‍🔬');
+    expect(document).not.toContain('\\u0001');
+    expect(document).not.toContain('\\ufffe');
+  });
+
   it('clearly flags missing speaker notes instead of inventing narration', () => {
     const presentation = makePresentation([{ speakerNotes: '   ' }]);
     const entries = readStoredZipEntries(buildPresenterScriptDocx(presentation));
