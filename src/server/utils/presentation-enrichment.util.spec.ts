@@ -146,7 +146,7 @@ describe('presentation enrichment providers', () => {
     expect(await searchWikimediaCommonsImage('laboratory')).toBeNull();
   });
 
-  it('enriches no more than four slides with unique licensed images and preserves slide text', async () => {
+  it('enriches no more than six slides with unique licensed images and preserves slide text', async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockImplementation(async input => {
       const url = new URL(String(input));
@@ -171,7 +171,7 @@ describe('presentation enrichment providers', () => {
       }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     });
 
-    const slides = Array.from({ length: 5 }, (_, index) => ({
+    const slides = Array.from({ length: 7 }, (_, index) => ({
       title: 'Slide ' + (index + 1),
       points: ['Original academic point ' + (index + 1), 'Second meaningful point ' + (index + 1)],
       speakerNotes: 'Original speaker notes remain unchanged.',
@@ -183,11 +183,11 @@ describe('presentation enrichment providers', () => {
     const result = await enrichSlidesWithLicensedImages(slides);
     const enriched = result.filter(slide => Boolean(slide['imageUrl']));
 
-    expect(result).toHaveLength(5);
-    expect(enriched).toHaveLength(4);
-    expect(new Set(enriched.map(slide => slide['imageUrl'])).size).toBe(4);
-    expect(result[4]['imageUrl']).toBeUndefined();
-    expect(result[4]['visualLayout']).toBe('bento-grid');
+    expect(result).toHaveLength(7);
+    expect(enriched).toHaveLength(6);
+    expect(new Set(enriched.map(slide => slide['imageUrl'])).size).toBe(6);
+    expect(result[6]['imageUrl']).toBeUndefined();
+    expect(result[6]['visualLayout']).toBe('bento-grid');
     expect(result[0]['points']).toEqual(slides[0].points);
     expect(result[0]['speakerNotes']).toBe(slides[0].speakerNotes);
     expect(result[0]['sources']).toEqual(slides[0].sources);
