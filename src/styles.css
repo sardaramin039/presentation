@@ -435,3 +435,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus
   border-color: #dfe6f0 !important;
   background-color: #f8fafd !important;
 }
+
+.creation-sidebar [class*="bg-slate-950"] { background: #f7f9fc !important; }
+.creation-sidebar [class*="bg-slate-800"] { background: #edf2ff !important; }
+.creation-sidebar [class*="border-slate-800"], .creation-sidebar [class*="border-slate-700"] { border-color: var(--app-border) !important; }
+.creation-sidebar .text-slate-100, .creation-sidebar .text-slate-200, .creation-sidebar .text-white { color: #26364e !important; }
+.creation-sidebar .text-slate-300, .creation-sidebar .text-slate-400 { color: #718096 !important; }
+.creation-sidebar input, .creation-sidebar textarea, .creation-sidebar select { color: #26364e !important; border-color: #dfe6f0 !important; background-color: #f8fafd !important; }
+.creation-sidebar input::placeholder, .creation-sidebar textarea::placeholder { color: #9aa5b4 !important; }
