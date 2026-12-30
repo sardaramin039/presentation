@@ -171,13 +171,19 @@ export class HistoryService {
       annotations: payload.annotations,
       verifiedReferences: payload.verifiedReferences
     });
-    if (
-      this.lastSavedCloudFingerprints.get(key) === fingerprint ||
-      this.queuedCloudFingerprints.get(key) === fingerprint
-    ) return;
-
     const existingTimer = this.pendingCloudSaveTimers.get(key);
-    if (existingTimer) clearTimeout(existingTimer);
+    if (existingTimer) {
+      clearTimeout(existingTimer);
+      this.pendingCloudSaveTimers.delete(key);
+    }
+
+    const hasInFlightSave = this.inFlightCloudSaves.has(key);
+    if (this.lastSavedCloudFingerprints.get(key) === fingerprint && !hasInFlightSave) {
+      this.queuedCloudFingerprints.delete(key);
+      return;
+    }
+    if (this.queuedCloudFingerprints.get(key) === fingerprint) return;
+
     this.queuedCloudFingerprints.set(key, fingerprint);
     this.cloudSyncState.set('pending');
 
