@@ -518,10 +518,12 @@ export class AppComponent implements OnInit, OnDestroy {
     if (event) event.stopPropagation();
     const user = this.authService.currentUser();
     const activePresentation = this.presentationService.currentPresentation();
+    const activeSummary = this.executiveSummary();
     const isActivePresentation = activePresentation?.id === id;
 
     if (isActivePresentation) {
       this.presentationService.setPresentation(null);
+      this.executiveSummary.set('');
       this.autosaveService.clearDraft(user?.uid);
     }
 
@@ -531,6 +533,7 @@ export class AppComponent implements OnInit, OnDestroy {
       } catch {
         if (isActivePresentation && activePresentation) {
           this.presentationService.setPresentation(activePresentation);
+          this.executiveSummary.set(activeSummary);
           this.autoSaveDraft();
         }
         this.errorMessage.set('سڕینەوەی پێشکەشکردن لە کلاود سەرکەوتوو نەبوو؛ داتاکە لە مێژوودا پارێزرا.');
