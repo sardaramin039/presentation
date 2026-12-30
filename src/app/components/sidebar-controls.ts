@@ -128,7 +128,7 @@ import { HistoryService } from '../core/services/workspace/history.service';
                 <div class="min-w-0 flex-1">
                   <h4 class="text-xs font-medium truncate">{{ item.title }}</h4>
                   <p class="text-[10px] text-slate-500 mt-0.5">
-                    {{ getKurdishLevelName(item.academicLevel) }} · {{ item.slides?.length || 0 }} سلاید
+                    {{ getKurdishLevelName(item.academicLevel) }} · {{ item.slides.length || 0 }} سلاید
                   </p>
                 </div>
                 <button
