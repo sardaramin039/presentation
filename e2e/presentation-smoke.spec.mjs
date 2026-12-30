@@ -53,7 +53,7 @@ test('editor renders in Sorani RTL and creation controls work', async ({ page },
   expect(pageErrors).toEqual([]);
 });
 
-test('mocked generation creates a deck and downloads its slide-by-slide presenter DOCX', async ({ page }) => {
+test('mocked generation creates a deck and downloads its slide-by-slide presenter DOCX', async ({ page }, testInfo) => {
   const spokenNotes = 'This is a complete presenter narration that explains the slide evidence, connects each point to the research question, and gives the speaker a natural academic explanation. '.repeat(8);
   const slides = Array.from({ length: 6 }, (_, index) => ({
     slideNumber: index + 1,
@@ -82,14 +82,24 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
   }));
 
   await page.goto('/');
+  if (testInfo.project.name === 'mobile-chromium') {
+    const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    await mobileNavigation.getByRole('button', { name: 'دروستکردن', exact: true }).click();
+  }
   await page.locator('#topic-input').fill('Academic UI workflow test');
   await page.getByRole('button', { name: 'دروستکردن بە Gemini', exact: true }).click();
 
   await expect(page.getByText('Verified UI slide 1', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Thank You — Questions and Answers', { exact: true }).first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'ئامرازەکانی تر' }).click();
-  await page.getByRole('button', { name: 'کات و پرسیاری بینەران' }).click();
+  if (testInfo.project.name === 'mobile-chromium') {
+    const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
+    await mobileNavigation.getByRole('button', { name: 'دروستکردن', exact: true }).click();
+    await page.getByRole('button', { name: /خشتەی کات/ }).click();
+  } else {
+    await page.getByRole('button', { name: 'ئامرازەکانی تر' }).click();
+    await page.getByRole('button', { name: 'کات و پرسیاری بینەران' }).click();
+  }
   const docxButton = page.getByRole('button', {
     name: 'داگرتنی وتەی پێشکەشکار بە فۆرماتی Word'
   });
