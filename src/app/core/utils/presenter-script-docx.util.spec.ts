@@ -33,14 +33,24 @@ function makePresentation(slides: Partial<Presentation['slides'][number]>[]): Pr
     topic: 'تاقیکردنەوەی وتەی پێشکەشکار',
     academicLevel: 'postgrad',
     createdAt: '2026-12-30T00:00:00.000Z',
-    slides: slides.map((slide, index) => ({
-      slideNumber: index + 1,
-      title: `ناونیشانی سلایدی ${index + 1}`,
-      points: ['خاڵی یەکەم', 'خاڵی دووەم'],
-      speakerNotes: 'وتەی پێشکەشکار بۆ تاقیکردنەوەی ناوەڕۆکی سلاید.',
-      visualSuggestion: '',
-      ...slide
-    }))
+    slides: slides.map((slide, index) => {
+      const merged = {
+        slideNumber: index + 1,
+        title: `ناونیشانی سلایدی ${index + 1}`,
+        points: ['خاڵی یەکەم', 'خاڵی دووەم'],
+        speakerNotes: 'وتەی پێشکەشکار بۆ تاقیکردنەوەی ناوەڕۆکی سلاید.',
+        visualSuggestion: '',
+        ...slide
+      };
+      return {
+        ...merged,
+        slideNumber: merged.slideNumber ?? index + 1,
+        title: merged.title ?? `ناونیشانی سلایدی ${index + 1}`,
+        points: merged.points ?? ['خاڵی یەکەم', 'خاڵی دووەم'],
+        speakerNotes: merged.speakerNotes ?? '',
+        visualSuggestion: merged.visualSuggestion ?? ''
+      };
+    })
   };
 }
 
