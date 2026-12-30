@@ -52,3 +52,51 @@ test('editor renders in Sorani RTL and creation controls work', async ({ page },
   await expect(page.getByRole('button', { name: 'دروستکردن بە Gemini', exact: true })).toBeEnabled();
   expect(pageErrors).toEqual([]);
 });
+
+test('mocked generation creates a deck and downloads its slide-by-slide presenter DOCX', async ({ page }) => {
+  const spokenNotes = 'This is a complete presenter narration that explains the slide evidence, connects each point to the research question, and gives the speaker a natural academic explanation. '.repeat(8);
+  const slides = Array.from({ length: 6 }, (_, index) => ({
+    slideNumber: index + 1,
+    title: index === 5 ? 'Thank You — Questions and Answers' : `Verified UI slide ${index + 1}`,
+    subtitle: 'Academic presentation workflow test',
+    points: [
+      `Evidence point ${index + 1} with a clear explanation`,
+      `A second point that connects the slide to the main topic`
+    ],
+    speakerNotes: spokenNotes,
+    visualSuggestion: 'A clear supporting academic visual',
+    sources: ['Author, A. (2024). Verified UI test source. https://doi.org/10.1234/ui-test']
+  }));
+
+  // Contract-test the real editor UI without calling Gemini or consuming API quota.
+  await page.route('**/api/generate-presentation', route => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      title: 'Verified UI generation workflow',
+      topic: 'Academic UI workflow test',
+      academicLevel: 'postgrad',
+      slides,
+      quota: { dailyGenerationsCount: 1, dailyLimit: 5, isPremiumUser: false }
+    })
+  }));
+
+  await page.goto('/');
+  await page.locator('#topic-input').fill('Academic UI workflow test');
+  await page.getByRole('button', { name: 'دروستکردن بە Gemini', exact: true }).click();
+
+  await expect(page.getByText('Verified UI slide 1', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('Thank You — Questions and Answers', { exact: true }).first()).toBeVisible();
+
+  await page.getByRole('button', { name: 'خشتەی کات', exact: true }).click();
+  const docxButton = page.getByRole('button', {
+    name: 'داگرتنی وتەی پێشکەشکار بە فۆرماتی Word'
+  });
+  await expect(docxButton).toBeEnabled();
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    docxButton.click()
+  ]);
+  expect(download.suggestedFilename()).toMatch(/\\.docx$/i);
+});
