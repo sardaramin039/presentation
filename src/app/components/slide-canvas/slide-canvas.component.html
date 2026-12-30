@@ -52,6 +52,20 @@
         </button>
       </div>
 
+      <section class="w-full max-w-5xl rounded-xl border border-indigo-200/20 bg-slate-900/60 p-2.5 sm:p-3" aria-label="AI task execution">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-bold text-[var(--slide-text-primary)]">ئەرکەکانی AI، جێبەجێکردنی ڕاستەوخۆ</span>
+          <span class="text-[10px] text-[var(--slide-text-secondary)]">{{ isRefiningSlide() ? 'ئەرکەکە لە جێبەجێکردندایە...' : 'ئەرکێک هەڵبژێرە' }}</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          @for (task of [{id:'define',label:'پێناسەکردن'},{id:'explain',label:'ڕوونکردنەوە'},{id:'example',label:'نموونە'},{id:'analyze',label:'شیکردنەوە'},{id:'summarize',label:'کورتکردنەوە'},{id:'improve',label:'چاکسازی'}]; track task.id) {
+            <button type="button" (click)="executeSlideTask(slide, task.id)" [disabled]="isRefiningSlide()" class="rounded-lg border border-indigo-300/20 bg-indigo-500/10 px-3 py-2 text-[11px] font-semibold text-[var(--slide-text-primary)] hover:bg-indigo-500/20 disabled:opacity-40 disabled:cursor-wait">
+              {{ isRefiningSlide() ? 'جێبەجێکردن...' : task.label }}
+            </button>
+          }
+        </div>
+      </section>
+
       <!-- سەردێڕی شیاوی دەستکاریکردن (Editable Header) -->
       <header class="animate-slide-element border-b border-[var(--slide-divider)] pb-2.5">
         @if (isCurrentSlideAudienceQa()) {
