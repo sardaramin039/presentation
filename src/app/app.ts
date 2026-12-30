@@ -674,23 +674,35 @@ export class AppComponent implements OnInit, OnDestroy {
     this.presentationService.setPresentation(null);
     this.executiveSummary.set('');
 
-    const localHistory = this.historyService.loadHistory(userId);
+    const localHistoryStored = this.historyService.loadHistory(userId);
     let cloudRecords: Awaited<ReturnType<HistoryService['loadCloudPresentations']>> = [];
+    let cloudDeletions: Awaited<ReturnType<HistoryService['loadCloudPresentationDeletions']>> = [];
+    let deletionMarkersLoaded = !userId;
 
     if (userId) {
       try {
         cloudRecords = await this.historyService.loadCloudPresentations(userId);
       } catch {
-        // Keep the user's local history available when cloud access is unavailable
-        // (for example, before email verification or during a temporary outage).
+        // Keep the user's local history available when cloud access is unavailable.
+      }
+      try {
+        cloudDeletions = await this.historyService.loadCloudPresentationDeletions(userId);
+        deletionMarkersLoaded = true;
+      } catch {
+        // Do not discard local history if the deletion-marker collection is temporarily unavailable.
       }
     }
     if (loadSequence !== this.historyLoadSequence) return;
 
+    const deletedPresentationIds = new Set(cloudDeletions.map(deletion => deletion.id));
+    const localHistory = localHistoryStored.filter(item =>
+      !deletionMarkersLoaded || !deletedPresentationIds.has(item.id)
+    );
     const mergedById = new Map<string, Presentation>();
     for (const item of localHistory) mergedById.set(item.id, item);
 
     for (const cloud of cloudRecords) {
+      if (deletionMarkersLoaded && deletedPresentationIds.has(cloud.id)) continue;
       const cloudPresentation: Presentation = {
         id: cloud.id,
         title: cloud.title,
@@ -734,17 +746,25 @@ export class AppComponent implements OnInit, OnDestroy {
     this.history.set(hist);
 
     const draft = this.autosaveService.loadDraft(userId);
+    const draftIsDeleted = Boolean(
+      draft &&
+      deletionMarkersLoaded &&
+      deletedPresentationIds.has(draft.presentation.id)
+    );
+    if (draftIsDeleted) this.autosaveService.clearDraft(userId);
+
     const draftTimestamp = draft?.savedAt
       ? Date.parse(draft.savedAt)
       : Date.parse(draft?.presentation.createdAt || '');
     const latestHistoryTimestamp = Date.parse(hist[0]?.updatedAt || hist[0]?.createdAt || '');
     const shouldRestoreDraft = Boolean(
       draft &&
+      !draftIsDeleted &&
       (!hist[0] ||
         (Number.isFinite(draftTimestamp) &&
           (!Number.isFinite(latestHistoryTimestamp) || draftTimestamp >= latestHistoryTimestamp)))
     );
-    if (draft && !shouldRestoreDraft) {
+    if (draft && !shouldRestoreDraft && !draftIsDeleted) {
       // A newer cloud/history version won; remove the stale local draft so it
       // cannot unexpectedly reappear after a later account or network change.
       this.autosaveService.clearDraft(userId);
