@@ -26,6 +26,7 @@ describe('PresentationService', () => {
   let authService: AuthService;
 
   beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
     TestBed.configureTestingModule({
       providers: [PresentationService]
     });
@@ -35,6 +36,7 @@ describe('PresentationService', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('پێویستە سێرڤسەکە بە دروستی دروست بکرێت', () => {
