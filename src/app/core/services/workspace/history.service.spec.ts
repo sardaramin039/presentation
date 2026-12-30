@@ -24,6 +24,7 @@ describe('HistoryService cloud presentation sync', () => {
   const cloudDb = {
     savePresentation: vi.fn<CloudDbService['savePresentation']>(),
     loadPresentations: vi.fn<CloudDbService['loadPresentations']>(),
+    loadPresentationDeletions: vi.fn<CloudDbService['loadPresentationDeletions']>(),
     deletePresentation: vi.fn<CloudDbService['deletePresentation']>()
   };
 
@@ -31,6 +32,7 @@ describe('HistoryService cloud presentation sync', () => {
     vi.useFakeTimers();
     cloudDb.savePresentation.mockReset().mockResolvedValue(undefined);
     cloudDb.loadPresentations.mockReset().mockResolvedValue([]);
+    cloudDb.loadPresentationDeletions.mockReset().mockResolvedValue([]);
     cloudDb.deletePresentation.mockReset().mockResolvedValue(undefined);
     TestBed.configureTestingModule({
       providers: [
@@ -149,6 +151,19 @@ describe('HistoryService cloud presentation sync', () => {
     await expect(service.loadCloudPresentations('user-1')).resolves.toEqual([cloudPresentation]);
     expect(service.cloudSyncState()).toBe('synced');
     await expect(service.loadCloudPresentations('user-2')).rejects.toThrow('CLOUD_USER_CONTEXT_CHANGED');
+  });
+
+  it('loads owner-scoped cloud deletion markers for cross-device history cleanup', async () => {
+    const deletion = {
+      id: 'presentation-1',
+      userId: 'user-1',
+      deletedAt: '2026-12-30T12:00:00.000Z'
+    };
+    cloudDb.loadPresentationDeletions.mockResolvedValue([deletion]);
+
+    await expect(service.loadCloudPresentationDeletions('user-1')).resolves.toEqual([deletion]);
+    expect(cloudDb.loadPresentationDeletions).toHaveBeenCalledWith('user-1');
+    await expect(service.loadCloudPresentationDeletions('user-2')).rejects.toThrow('CLOUD_USER_CONTEXT_CHANGED');
   });
 
   it('waits for a pending write before deleting the cloud presentation', async () => {
