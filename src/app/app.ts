@@ -358,6 +358,11 @@ export class AppComponent implements OnInit, OnDestroy {
         pres.id
       );
       this.executiveSummary.set(summary);
+      const user = this.authService.currentUser();
+      this.history.set(this.historyService.updateInHistory(this.history(), {
+        ...pres,
+        executiveSummary: summary
+      }, user?.uid));
       this.autoSaveDraft();
     } catch (err: unknown) {
       console.error('Executive summary error:', err);
@@ -450,7 +455,14 @@ export class AppComponent implements OnInit, OnDestroy {
         plan
       );
 
-      this.executiveSummary.set(this.presentationService.getAssociatedSummary(pres.id));
+      const summary = this.presentationService.getAssociatedSummary(pres.id);
+      this.executiveSummary.set(summary);
+      if (summary) {
+        this.history.set(this.historyService.updateInHistory(this.history(), {
+          ...pres,
+          executiveSummary: summary
+        }, user?.uid));
+      }
       this.autoSaveDraft();
       this.activeMobileView.set('canvas');
       this.closeMobileControls();
@@ -485,7 +497,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.topic = item.topic;
     this.academicLevel = item.academicLevel;
     this.slideCount = item.slides.length;
-    this.executiveSummary.set(this.presentationService.getAssociatedSummary(item.id));
+    this.executiveSummary.set(item.executiveSummary || this.presentationService.getAssociatedSummary(item.id));
     this.closeMobileControls();
   }
 
@@ -669,6 +681,7 @@ export class AppComponent implements OnInit, OnDestroy {
         createdAt: cloud.createdAt,
         updatedAt: cloud.updatedAt,
         slides: cloud.slides,
+        ...(cloud.executiveSummary ? { executiveSummary: cloud.executiveSummary } : {}),
         ...(cloud.annotations ? { annotations: cloud.annotations } : {}),
         ...(cloud.verifiedReferences ? { verifiedReferences: cloud.verifiedReferences } : {})
       };
@@ -709,7 +722,9 @@ export class AppComponent implements OnInit, OnDestroy {
       this.presentationService.setPresentation(draft.presentation);
       this.presentationService.slideTheme.set(draft.slideTheme);
       this.presentationService.exportTheme.set(draft.exportTheme);
-      this.executiveSummary.set(this.presentationService.getAssociatedSummary(draft.presentation.id));
+      this.executiveSummary.set(
+        draft.presentation.executiveSummary || this.presentationService.getAssociatedSummary(draft.presentation.id)
+      );
     } else if (hist.length > 0) {
       const latest = hist[0];
       const cloudRecord = cloudRecords.find(record => record.id === latest.id);
@@ -721,7 +736,7 @@ export class AppComponent implements OnInit, OnDestroy {
         this.presentationService.exportTheme.set(cloudRecord.exportTheme as ExportTheme);
       }
       this.executiveSummary.set(
-        cloudRecord?.executiveSummary || this.presentationService.getAssociatedSummary(latest.id)
+        latest.executiveSummary || cloudRecord?.executiveSummary || this.presentationService.getAssociatedSummary(latest.id)
       );
     }
   }
@@ -752,7 +767,7 @@ export class AppComponent implements OnInit, OnDestroy {
     const user = this.authService.currentUser();
     const slideTheme = this.presentationService.slideTheme();
     const exportTheme = this.presentationService.exportTheme();
-    const executiveSummary = this.executiveSummary() || this.presentationService.getAssociatedSummary(pres.id);
+    const executiveSummary = this.executiveSummary() || pres.executiveSummary || this.presentationService.getAssociatedSummary(pres.id);
 
     this.autosaveService.saveDraft(
       pres,
