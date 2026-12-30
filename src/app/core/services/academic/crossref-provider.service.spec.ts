@@ -23,7 +23,7 @@ describe('CrossrefProviderService', () => {
     await Promise.resolve();
     const request = httpMock.expectOne(req => req.url.startsWith('https://api.crossref.org/works'));
     expect(request.request.method).toBe('GET');
-    expect(request.request.params.get('query.bibliographic')).toBe('digital learning');
+    expect(new URL(request.request.urlWithParams).searchParams.get('query.bibliographic')).toBe('digital learning');
     request.flush({
       message: {
         items: [{

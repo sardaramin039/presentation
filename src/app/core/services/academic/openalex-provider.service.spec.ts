@@ -22,7 +22,7 @@ describe('OpenAlexProviderService', () => {
     const searchPromise = service.search('digital learning', { limit: 5 });
     await Promise.resolve();
     const request = httpMock.expectOne(req => req.url.startsWith('https://api.openalex.org/works'));
-    expect(request.request.params.get('search')).toBe('digital learning');
+    expect(new URL(request.request.urlWithParams).searchParams.get('search')).toBe('digital learning');
     request.flush({
       results: [{
         id: 'https://openalex.org/W123456789',
