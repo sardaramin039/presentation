@@ -464,7 +464,7 @@ ${researchContext}
                 imageSearchTerms: { type: 'string', description: 'Optional concise English search query for a real, relevant, openly licensed photo; leave empty when no photograph is appropriate.' },
                 visualLayout: {
                   type: 'string',
-                  enum: ['hero-split-image', 'bento-grid', 'process-timeline', 'comparison-table', 'scientific-diagram'],
+                  enum: ['hero-split-image', 'bento-grid', 'process-timeline', 'comparison-table'],
                   description: 'شێوازی نەخشەی سلاید بەپێی یەکێک لە جۆرە پشتیوانیکراوەکان'
                 },
                 comparisonTable: {
