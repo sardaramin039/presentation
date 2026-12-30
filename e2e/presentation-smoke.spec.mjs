@@ -65,7 +65,7 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     ],
     speakerNotes: spokenNotes,
     visualSuggestion: 'A clear supporting academic visual',
-    sources: ['Author, A. (2024). Verified UI test source. https://doi.org/10.1234/ui-test']
+    sources: ['E2E fixture source — not a real scholarly citation']
   }));
 
   // Contract-test the real editor UI without calling Gemini or consuming API quota.
@@ -88,7 +88,8 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
   await expect(page.getByText('Verified UI slide 1', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Thank You — Questions and Answers', { exact: true }).first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'خشتەی کات', exact: true }).click();
+  await page.getByRole('button', { name: 'ئامرازەکانی تر' }).click();
+  await page.getByRole('button', { name: 'کات و پرسیاری بینەران' }).click();
   const docxButton = page.getByRole('button', {
     name: 'داگرتنی وتەی پێشکەشکار بە فۆرماتی Word'
   });
