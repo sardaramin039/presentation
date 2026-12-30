@@ -25,24 +25,52 @@
 
 Nine phases are the current planning estimate, not a promise that the work is finished after nine steps. New phases may be added if verification finds further defects. “Perfect” is not a measurable engineering state; the release target should instead be a published set of acceptance criteria with no unresolved critical/high security issues and reproducible passing checks.
 
-## Verified implementation status — 2026-12-30
+## Verified CI status — 2026-12-30
 
-Phases 1–5 have implementation changes on the feature branch and are included in PR #1. The PR is open and not merged.
+Validated feature-branch head: `61dc3d78fc2788f8a2139c57115f9d04b2a9f312`.
 
-Latest recorded GitHub Actions run for head commit `86ec2e0542efb0bdc0213e927f18c3f137c894ef`:
+Latest GitHub Actions run (`52745307467`) completed successfully:
 - `npm ci --no-audit --no-fund`: passed.
 - `npm run lint`: passed.
-- Vitest: 69 test files passed; 269 tests passed.
+- Vitest: **72 test files passed; 291 tests passed**.
 - `npm run build -- --configuration production`: passed.
 
-These are CI results, not proof of a successful live deployment. They do not verify external credentials, live provider access, Cloud Run service identity, Firestore IAM, or production user journeys.
+These checks verify install, lint, automated tests, and Angular production compilation. They are not proof of a successful deployment or live runtime integrations.
 
-## Remaining release gates
+## Implemented work and current boundaries
 
-- **Firebase / Firestore runtime:** verify the configured Firebase project and Firestore database exist in the target environment; verify the Cloud Run service identity can obtain metadata credentials and has only the required Firestore permissions; verify the deployed Firestore rules and user-data isolation with emulator or live integration tests.
-- **Gemini runtime:** verify the deployed `GEMINI_API_KEY` secret is valid, the configured model IDs are enabled for that key and region, and structured-output requests work against the actual Gemini Developer API. The checked-in defaults are `gemini-4-hydrogen` and `gemini-3.5-flash-lite`; model availability and account access must still be tested with the deployment's credentials.
-- **Academic providers:** verify live Crossref and OpenAlex requests, provider failure handling, rate limits, and identity-conflict behavior.
-- **End-to-end product quality:** test real desktop/mobile workflows, including authentication, research selection, generation, edits, exports, and Kurdish/Arabic RTL fidelity.
-- **Release qualification:** complete dependency/security review, load/performance tests, deployment and secret checks, monitoring/alerting, and backup/deletion procedures.
+### Phases 1–5
 
-Do not mark production readiness complete until the remaining gates have reproducible evidence. Do not merge PR #1 or deploy to production without explicit authorization and a fresh review of the PR head and CI.
+Implementation changes are present on the feature branch and included in PR #1: Firebase ID-token gates, persistent Firestore-backed quota/rate limits, Crossref/OpenAlex client-side discovery and metadata identity checks, bounded source-aware generation, output validation, safer AI error handling, and bounded Gemini fallback.
+
+**Source-verification boundary:** metadata may be compared with Crossref/OpenAlex by the client, but a browser can forge its own verification status. The server now discards client-supplied verification claims and marks incoming source metadata `unverified_on_server`. It does not yet perform its own live Crossref/OpenAlex verification. Therefore no client-supplied `verified` state should be treated as backend attestation or proof that a work supports a scientific claim.
+
+### Phase 6 — partially implemented, not release-complete
+
+- Academic projects now have UID-scoped local storage and Firestore save/load/delete paths under each user's private subcollection.
+- Firestore rules include owner-scoped academic project validation and verified-email write checks.
+- Account switching reloads the corresponding project/history/cache scope; user A's local project cache is not migrated into user B's account.
+- Project sync exposes local/loading/syncing/synced/error states and a retry operation.
+- Legacy unscoped project data is retained for guest mode only.
+- Known limitation: browser `localStorage` project data is still plaintext at rest. `SecureStorageUtils` now requires a caller-provided secret and derives an AES-256-GCM key with PBKDF2, but this utility is not yet wired into the workspace persistence path. Do not claim that local project content is encrypted.
+- Known limitation: Cloud Firestore IAM, Cloud Run metadata identity, deployed rules, cross-device live sync, and backup/deletion recovery have not been verified against the target production environment.
+
+### Security and output hardening added during the deeper review
+
+- Firebase ID-token timestamp claims and signing-key rotation handling were strengthened.
+- Raw upstream AI error text and Firestore PII are no longer copied into user-facing API errors/logs by the changed handlers.
+- Slide-refinement input/output has dedicated prompt-injection containment and a strict response allowlist.
+- SVG output is filtered through a restricted static SVG tag/attribute allowlist; SVG text nodes are escaped and preserved.
+- Generated slide output is allowlisted and bounded; unsupported model fields are discarded.
+- The production-readiness audit no longer fabricates PASS results for live auth, cryptography, source evidence, rate-limit infrastructure, E2E, or real PowerPoint/RTL viewer checks. Those are reported as `BLOCKED_NOT_VERIFIED` until evidence exists.
+
+## Remaining production release gates
+
+- **Firebase / Firestore runtime:** verify the configured Firebase project/database exist in the target environment; verify the Cloud Run service identity can obtain metadata credentials and has least-privilege Firestore permissions; deploy/test Firestore rules with the emulator or an isolated live test database.
+- **Gemini runtime:** verify the deployed `GEMINI_API_KEY` secret, account/model entitlement, regional access, and structured-output requests using the deployment credentials.
+- **Academic providers:** perform server-side Crossref/OpenAlex verification or keep incoming sources unverified; test provider outages/rate limits and distinguish bibliographic identity from claim-level full-text support.
+- **Persistence:** connect secure local-storage strategy to actual app data if client-side encryption is required; test offline edits, multi-device conflicts, deletion, recovery, and account separation.
+- **End-to-end product quality:** test desktop/mobile workflows, authentication, source selection, generation/refinement, exports, and Kurdish/Arabic mixed-script RTL in target browsers and real PowerPoint/PDF viewers.
+- **Release qualification:** complete dependency/security review, load/performance tests, deployment/secrets checks, monitoring/alerting, backups, and deletion procedures.
+
+Do not mark production readiness complete until the remaining gates have reproducible evidence. PR #1 remains open and unmerged. Do not merge it or deploy to production without explicit authorization and a fresh review of the PR head and CI.
