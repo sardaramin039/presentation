@@ -129,8 +129,16 @@ export function validateGeneratedPresentationOutput(
     if (points.some(point => point.length < 12)) {
       throw new PresentationOutputValidationError('هەموو خاڵەکانی سلایدی ' + slideNumberExpected + ' دەبێت زانیاریی بەمانا و ڕوون بگەیەنن.');
     }
-    if (!speakerNotes || speakerNotes.length < 40) {
-      throw new PresentationOutputValidationError('وتەی پێشکەشکاری سلایدی ' + slideNumberExpected + ' نادروستە.');
+    const speakerWordCount = speakerNotes.split(/\\s+/u).filter(Boolean).length;
+    const minimumSpeakerWords = slideNumberExpected === 1 || slideNumberExpected === slides.length
+      ? 25
+      : 40;
+    if (!speakerNotes || speakerWordCount < minimumSpeakerWords) {
+      throw new PresentationOutputValidationError(
+        'وتەی پێشکەشکاری سلایدی ' + slideNumberExpected +
+        ' دەبێت لانیکەم ' + minimumSpeakerWords + ' وشەی تەواوی هەبێت؛ ئێستا ' +
+        speakerWordCount + ' وشەیە.'
+      );
     }
     if (!visualSuggestion) {
       throw new PresentationOutputValidationError('پێشنیاری دیزاینی سلایدی ' + slideNumberExpected + ' نادروستە.');
