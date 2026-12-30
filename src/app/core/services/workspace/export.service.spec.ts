@@ -67,6 +67,51 @@ describe('ExportService', () => {
     expect(service.isExporting()).toBe(false);
   });
 
+  it('waits for a delayed embedded image before finishing PDF slide rendering', async () => {
+    vi.useFakeTimers();
+
+    class DelayedImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+
+      set src(_value: string) {
+        setTimeout(() => this.onload?.(), 750);
+      }
+    }
+
+    vi.stubGlobal('Image', DelayedImage);
+
+    try {
+      const pdfService = new PdfExportService();
+      const drawImage = vi.fn();
+      const context = { drawImage } as unknown as CanvasRenderingContext2D;
+      const drawBase64Image = (pdfService as unknown as {
+        drawBase64Image: (
+          context: CanvasRenderingContext2D,
+          data: string,
+          x: number,
+          y: number,
+          width: number,
+          height: number
+        ) => Promise<void>
+      }).drawBase64Image.bind(pdfService);
+
+      let settled = false;
+      const pending = drawBase64Image(context, 'data:image/png;base64,dGVzdA==', 0, 0, 100, 100)
+        .then(() => { settled = true; });
+
+      await vi.advanceTimersByTimeAsync(500);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(250);
+      await pending;
+      expect(drawImage).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('creates a DOCX presenter script export from the active slide notes', () => {
     const presentation: Presentation = {
       id: 'speaker-docx',
