@@ -404,9 +404,10 @@ ${levelGuidance[level]}
 ڕێنماییە زانستی و میتۆدۆلۆژییەکان:
 ١. قەدەغەکردنی دەقی قاڵبی: بە هیچ شێوەیەک دەقی بێمانا و گشتگیر مەنووسە. هەر خاڵێک (points) دەبێت تێزێکی زانستیی تەواو بێت لەگەڵ دانانی زاراوە زانستییەکان لە نێوان کەوانەدا.
 ٢. بنەمای ڕاستگۆیی ئامار و نەخشە (Data Integrity Guard):
-   - تۆ خۆت بڕیار بدە ئایا ئەم تەوەرە تیۆری/ئەدەبی/شەرعی/مێژووییە (Qualitative) یان ئەزموونی/ئامارییە (Quantitative).
-   - ئەگەر بابەتەکە تیۆری، فیکری، شەرعی یان ئەدەبی بوو: بە تەواوی قەدەغەیە ڕێژەی سەدی و ئاماری هەڵبەستراو بنووسیت و خانەی dataStats بە بەتاڵی جێ بهێڵە، و لە بری ئەوە visualLayout بکە بە 'comparison-table'، 'bento-grid' یان 'process-timeline'.
-   - تەنها ئەگەر بابەتەکە ئاماری بوو و ژمارەی زانستیی ڕاستەقینە هەبوو، خانەی dataStats بەکار بهێنە.
+   - لەم API ـەدا داتاسێتی ژمارەییی ڕاستەقینە و پشتڕاستکراوی بەکارهێنەر وەرناگیرێت؛ سەرچاوەکان تەنها تۆماری بیبلیۆگرافیین.
+   - بۆیە هیچ ڕێژەی سەدی، ئامار، KPI، بەهای ژمارەیی یان داتای چارت لە خۆتەوە دروست مەکە، تەنانەت ئەگەر بابەتەکە ئاماری بێت.
+   - هەر کاتێک داتای ژمارەییی ڕاستەقینە لە داواکارییەکەدا نەبوو، visualLayout بە 'bento-grid'، 'comparison-table' یان 'process-timeline' دابنێ و هیچ KPI/Chart ـێکی ژمارەیی بەکارمەهێنە.
+   - داتای ژمارەیی تەنها لە ڕێگەی داتاسێتی پێشکەشکراو و پشکنینکراوی تایبەتەوە دەتوانرێت زیاد بکرێت؛ ئەو ڕێگایە لەم endpoint ـەدا نییە.
 ٣. بنەمای سەرچاوەکان:
 ${sourcesInstruction}
 ٤. وتەی پێشکەشکار (speakerNotes): دەبێت ڕێک لەگەڵ ئاستی (${level}) بگونجێت و شیکردنەوەی خاڵەکانی سەر سلایدەکە بێت.
@@ -439,7 +440,7 @@ ${sourcesInstruction}
                 visualSuggestion: { type: 'string' },
                 visualLayout: {
                   type: 'string',
-                  enum: ['hero-split-image', 'bento-grid', 'stat-kpi-dashboard', 'chart-insight', 'process-timeline', 'comparison-table', 'scientific-diagram'],
+                  enum: ['hero-split-image', 'bento-grid', 'process-timeline', 'comparison-table', 'scientific-diagram'],
                   description: 'شێوازی نەخشەی سلاید بەپێی یەکێک لە جۆرە پشتیوانیکراوەکان'
                 },
                 comparisonTable: {
@@ -456,18 +457,7 @@ ${sourcesInstruction}
                   type: 'array',
                   items: { type: 'string' }
                 },
-                dataStats: {
-                  type: 'array',
-                  items: {
-                    type: 'object',
-                    properties: {
-                      label: { type: 'string' },
-                      value: { type: 'string' },
-                      change: { type: 'string' }
-                    },
-                    required: ['label', 'value']
-                  }
-                }
+
               },
               required: ['slideNumber', 'title', 'points', 'speakerNotes', 'visualSuggestion', 'visualLayout']
             }
