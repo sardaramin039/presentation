@@ -129,7 +129,7 @@ export function validateGeneratedPresentationOutput(
     if (points.some(point => point.length < 12)) {
       throw new PresentationOutputValidationError('هەموو خاڵەکانی سلایدی ' + slideNumberExpected + ' دەبێت زانیاریی بەمانا و ڕوون بگەیەنن.');
     }
-    const speakerWordCount = speakerNotes.split(/\\s+/u).filter(Boolean).length;
+    const speakerWordCount = speakerNotes.split(/\s+/u).filter(Boolean).length;
     const minimumSpeakerWords = slideNumberExpected === 1 || slideNumberExpected === slides.length
       ? 25
       : 40;
