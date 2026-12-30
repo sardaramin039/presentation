@@ -27,14 +27,31 @@ export function sanitizeSvgDiagram(rawSvg: string): string {
   const fragment = input.slice(svgStart, svgEnd + 6);
   if (/<!DOCTYPE|<!ENTITY|<\?|<!--|javascript:|vbscript:|data:/i.test(fragment)) return '';
 
-  const tokens = fragment.match(/<[^>]*>/g) || [];
-  if (tokens.length === 0 || fragment.replace(/<[^>]*>/g, '').includes('<')) return '';
+  const tokens = fragment.match(/<[^>]*>|[^<]+/g) || [];
+  if (tokens.length === 0 || tokens.join('') !== fragment) return '';
 
   const stack: string[] = [];
   const sanitizedTags: string[] = [];
   const tagPattern = /^<\s*(\/?)\s*([A-Za-z][A-Za-z0-9:-]*)([\s\S]*?)\s*(\/?)\s*>$/;
 
   for (const token of tokens) {
+    if (!token.startsWith('<')) {
+      if (stack[stack.length - 1] !== 'text') {
+        if (token.trim()) return '';
+        continue;
+      }
+      if (Array.from(token).some(character => {
+        const code = character.charCodeAt(0);
+        return code < 32 && code !== 9 && code !== 10 && code !== 13;
+      })) return '';
+      const safeText = token
+        .replace(/&(?!(?:amp|lt|gt|quot|apos|#\\d+|#x[0-9a-f]+);)/gi, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      sanitizedTags.push(safeText);
+      continue;
+    }
+
     const match = token.match(tagPattern);
     if (!match) return '';
     const closing = match[1] === '/';
