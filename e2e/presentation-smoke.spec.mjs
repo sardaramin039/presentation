@@ -20,6 +20,8 @@ test('editor renders in Sorani RTL and creation controls work', async ({ page },
 
   const response = await page.goto('/');
   expect(response?.status()).toBe(200);
+  const serverRenderedHtml = await response!.text();
+  expect(serverRenderedHtml).toContain('id="topic-input"');
 
   if (testInfo.project.name === 'mobile-chromium') {
     const mobileNavigation = page.getByRole('navigation', { name: 'Mobile Navigation' });
