@@ -10,6 +10,7 @@ interface DecodedJwt {
     sub?: string;
     exp?: number;
     iat?: number;
+    auth_time?: number;
     email?: string;
     email_verified?: boolean;
     [key: string]: unknown;
@@ -31,30 +32,45 @@ export interface AuthenticatedRequest extends Request {
 }
 
 let googlePublicKeysCache: { keys: Record<string, string>; expiresAt: number } | null = null;
+let lastForcedKeyRefreshAt = 0;
 
-async function fetchGooglePublicKeys(): Promise<Record<string, string>> {
-  if (googlePublicKeysCache && Date.now() < googlePublicKeysCache.expiresAt) {
+async function fetchGooglePublicKeys(forceRefresh = false): Promise<Record<string, string>> {
+  const now = Date.now();
+  const allowForcedRefresh = forceRefresh && now - lastForcedKeyRefreshAt >= 60_000;
+  if (allowForcedRefresh) lastForcedKeyRefreshAt = now;
+
+  if (
+    googlePublicKeysCache &&
+    now < googlePublicKeysCache.expiresAt &&
+    !allowForcedRefresh
+  ) {
     return googlePublicKeysCache.keys;
   }
+
   try {
-    const res = await fetch('https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com');
+    const res = await fetch(
+      'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
+      { signal: AbortSignal.timeout(4_000) }
+    );
     if (res.ok) {
       const keys = (await res.json()) as Record<string, string>;
       const cacheControl = res.headers.get('cache-control') || '';
       const maxAgeMatch = cacheControl.match(/max-age=(\d+)/);
-      const maxAgeSec = maxAgeMatch ? parseInt(maxAgeMatch[1], 10) : 3600;
+      const maxAgeSec = maxAgeMatch ? Number.parseInt(maxAgeMatch[1], 10) : 3600;
+      const boundedMaxAgeSec = Number.isFinite(maxAgeSec)
+        ? Math.max(60, Math.min(maxAgeSec, 86_400))
+        : 3600;
       googlePublicKeysCache = {
         keys,
-        expiresAt: Date.now() + maxAgeSec * 1000
+        expiresAt: Date.now() + boundedMaxAgeSec * 1000
       };
       return keys;
     }
-  } catch (err) {
-    console.warn('Failed to fetch Google Auth public keys:', err);
+  } catch {
+    // Keep the last-known Google key set during a temporary metadata outage.
   }
   return googlePublicKeysCache?.keys || {};
 }
-
 function decodeJwt(token: string): DecodedJwt | null {
   try {
     const parts = token.split('.');
@@ -122,9 +138,27 @@ export async function verifyFirebaseIdToken(
     return { valid: false, reason: 'INVALID_ALGORITHM_OR_KID' };
   }
 
-  // 2. Expiry & Issued-At Check
-  if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
+  // 2. Validate expiry, issued-at, and original authentication time.
+  if (typeof payload.exp !== 'number' || !Number.isSafeInteger(payload.exp) || payload.exp <= nowSec) {
     return { valid: false, reason: 'EXPIRED_TOKEN' };
+  }
+  if (
+    typeof payload.iat !== 'number' ||
+    !Number.isSafeInteger(payload.iat) ||
+    payload.iat <= 0 ||
+    payload.iat > nowSec + 300 ||
+    payload.iat >= payload.exp
+  ) {
+    return { valid: false, reason: 'INVALID_ISSUED_AT' };
+  }
+  if (
+    typeof payload.auth_time !== 'number' ||
+    !Number.isSafeInteger(payload.auth_time) ||
+    payload.auth_time <= 0 ||
+    payload.auth_time > nowSec + 300 ||
+    payload.auth_time > payload.iat + 300
+  ) {
+    return { valid: false, reason: 'INVALID_AUTH_TIME' };
   }
 
   // 3. Issuer & Audience Check
@@ -143,13 +177,18 @@ export async function verifyFirebaseIdToken(
   }
 
   // 4. Subject (uid) Check
-  if (!payload.sub || typeof payload.sub !== 'string') {
-    return { valid: false, reason: 'MISSING_SUB' };
+  if (!payload.sub || typeof payload.sub !== 'string' || payload.sub.length > 128) {
+    return { valid: false, reason: 'MISSING_OR_INVALID_SUB' };
   }
 
-  // 5. Cryptographic Signature Verification against Google Public Keys (Fail closed)
-  const keys = await fetchGooglePublicKeys();
-  const x509Cert = keys[header.kid];
+  // 5. Verify with Google's current signing keys. An unknown kid can indicate
+  // key rotation before the cached max-age expires; refresh is throttled.
+  let keys = await fetchGooglePublicKeys();
+  let x509Cert = keys[header.kid];
+  if (!x509Cert) {
+    keys = await fetchGooglePublicKeys(true);
+    x509Cert = keys[header.kid];
+  }
   if (!x509Cert) {
     return { valid: false, reason: 'PUBLIC_KEY_UNAVAILABLE' };
   }
