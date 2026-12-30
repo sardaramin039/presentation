@@ -78,7 +78,7 @@ export function sanitizeSvgDiagram(rawSvg: string): string {
 
     // Malformed or unquoted attributes are rejected; disallowed but well-formed
     // attributes are omitted from the serialized safe tag.
-    const remaining = rawAttributes.replace(attributePattern, '').replace(/[\/\s]/g, '');
+    const remaining = rawAttributes.replace(attributePattern, '').split('').filter(character => character !== String.fromCharCode(47) && !/\s/.test(character)).join('');
     if (remaining) return '';
 
     sanitizedTags.push('<' + tagName + (safeAttributes.length ? ' ' + safeAttributes.join(' ') : '') + (selfClosing ? '/>' : '>'));
