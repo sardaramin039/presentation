@@ -52,10 +52,10 @@ describe('Firestore-backed quota store', () => {
 
       if (url.pathname.endsWith(':commit') && method === 'POST') {
         const body = JSON.parse(String(init?.body || '{}')) as {
-          writes?: Array<{
+          writes?: {
             update?: { name?: string; fields?: StoredDocument['fields'] };
             currentDocument?: { exists?: boolean; updateTime?: string };
-          }>;
+          }[];
         };
 
         for (const write of body.writes || []) {
@@ -161,7 +161,7 @@ describe('Firestore-backed quota store', () => {
     );
     expect(outcomes.every(outcome => outcome.allowed)).toBe(true);
     expect((await enforceAiRequestRateLimit(req)).reason).toBe('minute');
-    const calls = fetchMock.mock.calls as Array<[RequestInfo | URL, RequestInit?]>;
+    const calls = fetchMock.mock.calls as [RequestInfo | URL, RequestInit?][];
     expect(calls.some((call: [RequestInfo | URL, RequestInit?]) => String(call[0]).includes(':beginTransaction'))).toBe(true);
     expect(calls.some((call: [RequestInfo | URL, RequestInit?]) => String(call[0]).includes(':commit'))).toBe(true);
   });
