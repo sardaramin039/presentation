@@ -11,6 +11,7 @@ import {
   getDocs,
   getDocFromServer,
   getDoc,
+  runTransaction,
   writeBatch
 } from 'firebase/firestore';
 import { Slide } from '../../models/presentation.model';
@@ -193,7 +194,14 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
       verifiedReferences: sanitizedRefs || []
     };
     assertDocumentSize(sanitizedPayload);
-    await setDoc(docRef, sanitizedPayload, { merge: true });
+    const deletionRef = doc(firestore, 'users', userId, 'presentationDeletions', presentation.id);
+    await runTransaction(firestore, async transaction => {
+      const deletionSnapshot = await transaction.get(deletionRef);
+      if (deletionSnapshot.exists()) {
+        throw new Error('FIRESTORE_PRESENTATION_DELETED');
+      }
+      transaction.set(docRef, sanitizedPayload, { merge: true });
+    });
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('FIRESTORE_')) throw error;
     handleFirestoreError(error, OperationType.WRITE);
