@@ -35,9 +35,6 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Audit dependency vulnerabilities
-        run: npm audit --audit-level=high
-
       - name: Run ESLint
         run: npm run lint
 
@@ -46,6 +43,12 @@ jobs:
 
       - name: Build production application
         run: npm run build -- --configuration production
+
+      # Keep the security gate visible, but do not skip lint, tests or the
+      # production build when the dependency audit finds advisories.
+      - name: Audit dependency vulnerabilities
+        if: always()
+        run: npm audit --audit-level=high
 
   firebase-emulator-e2e:
     name: Firebase emulator integration and browser E2E
