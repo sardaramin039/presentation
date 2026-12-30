@@ -651,6 +651,7 @@ export class PresentationService {
         layout: resolvedLayout,
         transition: rawSlide.visualData?.transition || 'fade',
         table: resolvedTable,
+        chart: rawSlide.visualData?.chart,
         image: rawSlide.visualData?.image || (rawSlide.imageUrl ? {
           url: rawSlide.imageUrl,
           searchQuery: rawSlide.title,
