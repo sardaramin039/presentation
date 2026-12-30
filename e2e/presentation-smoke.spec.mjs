@@ -35,7 +35,7 @@ test('editor renders in Sorani RTL and creation controls work', async ({ page },
   await topicInput.fill('کاریگەریی ژیریی دەستکرد لەسەر پەروەردە');
   const postgraduateButton = page.getByRole('button', { name: 'ماستەر/دکتۆرا', exact: true });
   await postgraduateButton.click();
-  await expect(postgraduateButton).toHaveClass(/bg-indigo-600/);
+  await expect(postgraduateButton).toHaveClass(/is-active/);
 
   const slideCount = page.locator('#slide-count-range');
   await slideCount.evaluate(element => {
