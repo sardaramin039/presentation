@@ -50,6 +50,12 @@
               <button type="button" (click)="triggerOpenModal('share')"><mat-icon>share</mat-icon><span>هاوبەشکردن</span></button>
               <button type="button" (click)="triggerOpenModal('shortcuts')"><mat-icon>keyboard</mat-icon><span>کورتکراوەکانی کیبۆرد</span></button>
               <div class="editor-menu-divider"></div>
+              @if (authService.isAuthenticated()) {
+                <div class="editor-menu-divider"></div>
+                <button type="button" (click)="onSignOut()">
+                  <mat-icon>logout</mat-icon><span>دەرچوون لە هەژمار</span>
+                </button>
+              }
               <button type="button" (click)="onToggleDirection()">
                 <mat-icon>swap_horiz</mat-icon><span>ئاراستەی دەق ({{ currentDir() === 'rtl' ? 'RTL' : 'LTR' }})</span>
               </button>
