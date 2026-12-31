@@ -48,7 +48,10 @@ function createTestClient(name) {
   const auth = getAuth(app);
   connectAuthEmulator(auth, authBaseUrl, { disableWarnings: true });
 
-  const firestore = getFirestore(app);
+  const databaseId = process.env.FIRESTORE_DATABASE_ID || '(default)';
+  const firestore = databaseId === '(default)'
+    ? getFirestore(app)
+    : getFirestore(app, databaseId);
   const firestoreAddress = parseHostPort(firestoreEmulatorHost);
   connectFirestoreEmulator(firestore, firestoreAddress.host, firestoreAddress.port);
 

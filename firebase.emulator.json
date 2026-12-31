@@ -1,7 +1,14 @@
 {
-  "firestore": {
-    "rules": "firestore.rules"
-  },
+  "firestore": [
+    {
+      "database": "(default)",
+      "rules": "firestore.rules"
+    },
+    {
+      "database": "ai-studio-abac7f04-0562-4741-bc39-ca74dcbb2298",
+      "rules": "firestore.rules"
+    }
+  ],
   "emulators": {
     "auth": {
       "port": 9099
