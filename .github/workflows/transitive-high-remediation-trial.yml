@@ -1,0 +1,141 @@
+name: Transitive high-severity remediation trial
+
+on:
+  push:
+    branches:
+      - transitive-high-remediation-trial
+
+permissions:
+  contents: write
+
+concurrency:
+  group: transitive-high-remediation-trial
+  cancel-in-progress: false
+
+jobs:
+  remediation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout isolated transitive dependency trial
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install current dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Apply patched compatible dependency overrides
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const path = 'package.json';
+          const pkg = JSON.parse(readFileSync(path, 'utf8'));
+          pkg.overrides ??= {};
+          pkg.overrides.beasties = '0.5.7';
+          pkg.overrides['image-size'] = '2.4.0';
+          writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n');
+          NODE
+          rm -rf node_modules package-lock.json
+          npx --yes npm@11.21.3 install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Reinstall using Node 22 bundled npm
+        run: npm ci --no-audit --no-fund
+
+      - name: Verify override versions
+        run: |
+          node --input-type=module <<'NODE'
+          import { createRequire } from 'node:module';
+          const require = createRequire(import.meta.url);
+          for (const name of ['beasties', 'image-size', 'css-select', 'domutils', 'htmlparser2']) {
+            const version = require(name + '/package.json').version;
+            console.log(name + ': ' + version);
+          }
+          if (require('beasties/package.json').version !== '0.5.7') throw new Error('beasties override not applied');
+          if (require('image-size/package.json').version !== '2.4.0') throw new Error('image-size override not applied');
+          NODE
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: TypeScript type check
+        run: npx tsc -p tsconfig.app.json --noEmit
+
+      - name: Run Vitest suite including export regressions
+        run: npm test -- --reporter=dot
+
+      - name: Build production application
+        run: npm run build -- --configuration production
+
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install pinned E2E tools outside app dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-tools"
+          npm install --prefix "$RUNNER_TEMP/e2e-tools" --no-audit --no-fund --no-save firebase-tools@16.0.1 @playwright/test@1.66.1
+          mkdir -p node_modules/@playwright
+          ln -s "$RUNNER_TEMP/e2e-tools/node_modules/@playwright/test" node_modules/@playwright/test
+          echo "$RUNNER_TEMP/e2e-tools/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Install Chromium
+        run: playwright install --with-deps chromium
+
+      - name: Configure isolated demo Firebase project
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFile } from 'node:fs/promises';
+          const config = {
+            projectId: 'demo-presentation',
+            appId: '1:123456789012:web:abcdef0123456789abcdef',
+            apiKey: 'demo-api-key',
+            authDomain: 'localhost',
+            firestoreDatabaseId: '(default)',
+            storageBucket: 'demo-presentation.appspot.com',
+            messagingSenderId: '123456789012',
+            measurementId: ''
+          };
+          await writeFile('firebase-applet-config.json', JSON.stringify(config, null, 2) + '\n', 'utf8');
+          NODE
+
+      - name: Run Firebase emulator and desktop/mobile Playwright E2E
+        env:
+          GCLOUD_PROJECT: demo-presentation
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+        run: firebase --config firebase.emulator.json emulators:exec --project demo-presentation --only auth,firestore "node scripts/firebase-emulator-smoke.mjs && npm run build -- --configuration production && playwright test --config=playwright.config.mjs"
+
+      - name: Report npm audit
+        if: always()
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const report = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/npm-audit.json', 'utf8'));
+          console.log('npm audit summary:', JSON.stringify(report.metadata?.vulnerabilities ?? {}));
+          console.log(JSON.stringify(Object.entries(report.vulnerabilities ?? {}).map(([name, item]) => ({
+            name, severity: item.severity, direct: item.isDirect, range: item.range, fixAvailable: item.fixAvailable
+          })), null, 2));
+          NODE
+
+      - name: Commit verified package overrides
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency changes to commit."
+          else
+            git commit -m "fix(deps): patch transitive high-severity dependencies"
+            git push origin HEAD:transitive-high-remediation-trial
+          fi
