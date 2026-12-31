@@ -1,0 +1,62 @@
+name: Temporary dependency override validation
+
+on:
+  push:
+    branches:
+      - codex/ui-refresh-academic-studio
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-override-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: npm
+
+      - name: Regenerate lockfile from approved overrides
+        run: npm install --package-lock-only --no-audit --no-fund
+
+      - name: Ensure package manifest stayed unchanged
+        run: git diff --exit-code -- package.json
+
+      - name: Install exact lockfile
+        run: npm ci --no-audit --no-fund
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build -- --configuration production
+
+      - name: Capture dependency audit
+        if: success()
+        run: |
+          npm audit --json > audit.json || true
+          node -e "const a=require('./audit.json'); console.log(JSON.stringify(a.metadata?.vulnerabilities ?? {}));"
+
+      - name: Upload validated lockfile and audit
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-override-validation
+          path: |
+            package-lock.json
+            audit.json
+          if-no-files-found: error
+          retention-days: 2
