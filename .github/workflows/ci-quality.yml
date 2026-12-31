@@ -1,6 +1,7 @@
 name: Quality Check (Angular)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - main
