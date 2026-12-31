@@ -158,12 +158,22 @@ jobs:
       - name: Commit verified Angular 21 patch and lockfile
         if: success()
         run: |
-          git diff --exit-code -- package.json
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
+          const runtime = ['@angular/common', '@angular/compiler', '@angular/core', '@angular/forms', '@angular/platform-browser', '@angular/platform-server', '@angular/router'];
+          for (const name of runtime) {
+            if (pkg.dependencies[name] !== '^21.2.28') throw new Error('Unexpected range for ' + name);
+          }
+          if (pkg.devDependencies['@angular/compiler-cli'] !== '^21.2.28') {
+            throw new Error('Unexpected @angular/compiler-cli range');
+          }
+          NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json
           if git diff --cached --quiet; then
-            echo "No lockfile changes to commit."
+            echo "No dependency changes to commit."
           else
             git commit -m "fix(deps): patch Angular 21 framework security advisories"
             git push origin HEAD:angular21-lts-security-patch
