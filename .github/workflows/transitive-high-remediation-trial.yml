@@ -51,14 +51,19 @@ jobs:
       - name: Verify override versions
         run: |
           node --input-type=module <<'NODE'
-          import { createRequire } from 'node:module';
-          const require = createRequire(import.meta.url);
+          import { readFileSync } from 'node:fs';
+          const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
+          const rootPackages = lock.packages ?? {};
           for (const name of ['beasties', 'image-size', 'css-select', 'domutils', 'htmlparser2']) {
-            const version = require(name + '/package.json').version;
-            console.log(name + ': ' + version);
+            const matches = Object.entries(rootPackages)
+              .filter(([path]) => path === 'node_modules/' + name || path.endsWith('/node_modules/' + name))
+              .map(([path, pkg]) => ({ path, version: pkg.version }));
+            console.log(name + ': ' + JSON.stringify(matches));
           }
-          if (require('beasties/package.json').version !== '0.5.7') throw new Error('beasties override not applied');
-          if (require('image-size/package.json').version !== '2.4.0') throw new Error('image-size override not applied');
+          const beasties = rootPackages['node_modules/beasties']?.version;
+          const imageSize = rootPackages['node_modules/image-size']?.version;
+          if (beasties !== '0.5.7') throw new Error('beasties override not applied: ' + beasties);
+          if (imageSize !== '2.4.0') throw new Error('image-size override not applied: ' + imageSize);
           NODE
 
       - name: Run ESLint
