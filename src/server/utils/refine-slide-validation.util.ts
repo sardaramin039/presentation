@@ -74,7 +74,7 @@ export function prepareSlideRefinementInput(raw: unknown): SlideRefinementPrepar
 
   const title = prepareUntrustedText(raw['title'], 200, 'slide_title', true);
   const subtitle = prepareUntrustedText(raw['subtitle'], 200, 'slide_subtitle');
-  const speakerNotes = prepareUntrustedText(raw['speakerNotes'], 1000, 'slide_speaker_notes');
+  const speakerNotes = prepareUntrustedText(raw['speakerNotes'], 12_000, 'slide_speaker_notes');
   const visualSuggestion = prepareUntrustedText(raw['visualSuggestion'], 300, 'slide_visual_suggestion');
   if ([title, subtitle, speakerNotes, visualSuggestion].some(item => item.blocked)) {
     return {
@@ -118,9 +118,9 @@ export function prepareSlideRefinementInput(raw: unknown): SlideRefinementPrepar
   for (let index = 0; index < rawSources.length; index++) {
     const rawSource = rawSources[index];
     if (typeof rawSource !== 'string') continue;
-    const canonical = rawSource.trim().slice(0, 250);
+    const canonical = rawSource.trim().slice(0, 1_200);
     if (!canonical) continue;
-    const item = prepareUntrustedText(canonical, 250, 'slide_source_' + (index + 1));
+    const item = prepareUntrustedText(canonical, 1_200, 'slide_source_' + (index + 1));
     if (item.blocked) {
       return {
         ok: false,
@@ -159,7 +159,7 @@ export function validateSlideRefinementOutput(
 
   const title = typeof raw['title'] === 'string' ? raw['title'].trim().slice(0, 200) : '';
   const subtitle = typeof raw['subtitle'] === 'string' ? raw['subtitle'].trim().slice(0, 200) : '';
-  const speakerNotes = typeof raw['speakerNotes'] === 'string' ? raw['speakerNotes'].trim().slice(0, 1000) : '';
+  const speakerNotes = typeof raw['speakerNotes'] === 'string' ? raw['speakerNotes'].trim().slice(0, 12_000) : '';
   const visualSuggestion = typeof raw['visualSuggestion'] === 'string'
     ? raw['visualSuggestion'].trim().slice(0, 300)
     : '';
@@ -169,6 +169,11 @@ export function validateSlideRefinementOutput(
     : [];
 
   if (!title || points.length === 0 || !speakerNotes || !visualSuggestion) return null;
+
+  const closingSlide = /سوپاس|پرسیار\s*و\s*وەڵام|q\s*&\s*a|گفتوگۆی\s*کۆتایی/i.test(title + ' ' + subtitle);
+  const minimumSpeakerWords = closingSlide ? 60 : original.slideNumber === 1 ? 40 : 80;
+  const speakerWordCount = speakerNotes.split(/\s+/u).filter(Boolean).length;
+  if (speakerWordCount < minimumSpeakerWords) return null;
 
   return {
     slideNumber: original.slideNumber,

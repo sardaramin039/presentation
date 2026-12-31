@@ -1,5 +1,9 @@
 import { Injectable } from '@angular/core';
 import { EditablePresentationModel, EditableSlideModel, EditablePptxObject } from './editable-pptx-object-model.service';
+import { sanitizeExportFilename } from '../../utils/presentation-extras.util';
+
+const IMAGE_LOAD_TIMEOUT_MS = 10_000;
+const DOWNLOAD_URL_REVOKE_DELAY_MS = 1_000;
 
 @Injectable({
   providedIn: 'root'
@@ -33,6 +37,14 @@ export class PdfExportService {
     const slideJpegs: (Uint8Array | null)[] = [];
     for (const slide of slides) {
       const jpegBytes = await this.renderSlideToJpegBytes(slide);
+      if (!jpegBytes) {
+        // Never silently export a blank/partial PDF page when Canvas is unavailable
+        // or a slide cannot be rendered. Keep the original presentation untouched.
+        throw new Error(
+          'PDF_EXPORT_RENDER_FAILED: سلایدی ' + slide.slideNumber +
+          ' نەیتوانرا بۆ PDF وێنەبکرێت؛ هیچ فایلێکی PDF ـی ناقس دابەزێنرا.'
+        );
+      }
       slideJpegs.push(jpegBytes);
     }
 
@@ -44,11 +56,12 @@ export class PdfExportService {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `${title.replace(/\s+/g, '_')}_سەکۆ.pdf`;
+      link.download = `${sanitizeExportFilename(title, 'presentation')}_سەکۆ.pdf`;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      // Revoking immediately can interrupt downloads in some browsers, especially on mobile.
+      setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_REVOKE_DELAY_MS);
     }
 
     return pdfBytes;
@@ -251,20 +264,28 @@ export class PdfExportService {
     }
     return new Promise((resolve) => {
       const img = new Image();
-      const timeout = setTimeout(() => resolve(), 500);
-      img.onload = () => {
+      let settled = false;
+      const timeout = setTimeout(() => {
+        settled = true;
+        resolve();
+      }, IMAGE_LOAD_TIMEOUT_MS);
+
+      const finish = (): void => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timeout);
+        resolve();
+      };
+      img.onload = () => {
+        if (settled) return;
         try {
           ctx.drawImage(img, x, y, w, h);
         } catch {
-          // Ignore image drawing errors
+          // Ignore image drawing errors without failing the whole PDF export.
         }
-        resolve();
+        finish();
       };
-      img.onerror = () => {
-        clearTimeout(timeout);
-        resolve();
-      };
+      img.onerror = finish;
       img.src = base64Data.startsWith('data:') ? base64Data : `data:image/jpeg;base64,${base64Data}`;
     });
   }

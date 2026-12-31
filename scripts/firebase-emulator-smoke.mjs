@@ -48,7 +48,7 @@ function createTestClient(name) {
   const auth = getAuth(app);
   connectAuthEmulator(auth, authBaseUrl, { disableWarnings: true });
 
-  const firestore = getFirestore(app);
+  const firestore = getFirestore(app, '(default)');
   const firestoreAddress = parseHostPort(firestoreEmulatorHost);
   connectFirestoreEmulator(firestore, firestoreAddress.host, firestoreAddress.port);
 
@@ -193,6 +193,23 @@ async function run() {
     'presentations'
   ))).size, 1);
   console.log('PASS verified owner can create, read, and list their presentation');
+  const extendedDeckId = `extended-${suffix.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const extendedDeck = {
+    ...presentation,
+    id: extendedDeckId,
+    slides: Array.from({ length: 31 }, (_, index) => ({
+      slideNumber: index + 1,
+      title: `Extended deck slide ${index + 1}`,
+      points: ['A meaningful first point', 'A meaningful second point'],
+      speakerNotes: 'Full presenter narration for Firestore persistence coverage.',
+      visualSuggestion: 'A clear supporting visual'
+    }))
+  };
+  const extendedDeckRef = doc(clientA.firestore, 'users', userA.uid, 'presentations', extendedDeckId);
+  await setDoc(extendedDeckRef, extendedDeck);
+  assert.equal((await getDoc(extendedDeckRef)).exists(), true);
+  console.log('PASS verified owner can persist a 31-slide deck (up to the 60-slide import limit)');
+
 
   await expectPermissionDenied(
     'another user cannot read the owner presentation',

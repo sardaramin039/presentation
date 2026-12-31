@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import pptxgen from 'pptxgenjs';
 import { AudienceQaBundle, Presentation, PresentationTimingSchedule, Slide, ExportTheme } from '../../models/presentation.model';
 import { SlideDesignSpec } from '../../models/slide-design.model';
 import {
@@ -31,6 +30,7 @@ export interface EditablePptxObject {
     fillHex?: string;
     borderHex?: string;
     chartType?: string;
+    chartTitle?: string;
     labels?: string[];
     series?: { name: string; values: number[] }[];
     headers?: string[];
@@ -314,7 +314,7 @@ export class EditablePptxObjectModelService {
           xPct: 38,
           yPct: 22,
           wPct: 57,
-          hPct: 68,
+          hPct: slide.visualData?.chart ? 27 : 68,
           text: bulletLines,
           fontPt: 13,
           colorHex: theme.bodyText,
@@ -325,8 +325,29 @@ export class EditablePptxObjectModelService {
         }
       });
 
-      // Visual element (Image or Graphic Card)
-      if (slide.aiImage) {
+      // Visual element: a sourced chart, real photo, or explanatory visual card.
+      const chart = slide.visualData?.chart;
+      if (chart && chart.labels.length > 1 && chart.datasets.length > 0) {
+        const supportedChartType = chart.type === 'line' ? 'line' : chart.type === 'doughnut' ? 'donut' : 'column';
+        slideObjects.push({
+          id: `slide_${index}_research_chart`,
+          type: 'chart',
+          isNativeEditable: true,
+          properties: {
+            xPct: 5,
+            yPct: 52,
+            wPct: 90,
+            hPct: 36,
+            chartType: supportedChartType,
+            chartTitle: chart.title,
+            labels: chart.labels,
+            series: chart.datasets.map(dataset => ({
+              name: dataset.label,
+              values: dataset.data
+            }))
+          }
+        });
+      } else if (slide.aiImage) {
         slideObjects.push({
           id: `slide_${index}_image`,
           type: 'image',
@@ -369,6 +390,27 @@ export class EditablePptxObjectModelService {
             colorHex: theme.titleText,
             fontFace: theme.font,
             align: 'center',
+            rtl: true
+          }
+        });
+      }
+
+      const imageCredit = slide.visualData?.image;
+      if (imageCredit?.attribution && imageCredit.license && imageCredit.sourceUrl) {
+        slideObjects.push({
+          id: `slide_${index}_image_credit`,
+          type: 'citation',
+          isNativeEditable: true,
+          properties: {
+            xPct: 5,
+            yPct: 81,
+            wPct: 30,
+            hPct: 8,
+            text: `وێنە: ${imageCredit.attribution} — ${imageCredit.license} — ${imageCredit.sourceUrl}`,
+            fontPt: 7,
+            colorHex: theme.bodyText,
+            fontFace: theme.font,
+            align: 'right',
             rtl: true
           }
         });
@@ -807,7 +849,10 @@ export class EditablePptxObjectModelService {
    * Generates and downloads the native editable PowerPoint (.pptx) file using pptxgenjs.
    */
   async generateAndDownloadFile(model: EditablePresentationModel, presentationTitle?: string): Promise<void> {
-    const pptx = new pptxgen();
+    // PowerPoint generation is an on-demand workflow. Keep pptxgenjs and its
+    // ZIP dependencies out of the initial editor bundle until the user exports.
+    const { default: PptxGenJS } = await import('pptxgenjs');
+    const pptx = new PptxGenJS();
 
     pptx.title = model.title || presentationTitle || 'پێشکەشکردنی ئەکادیمی';
     pptx.subject = model.topic || model.title;
@@ -882,6 +927,7 @@ export class EditablePptxObjectModelService {
               w: `${p.wPct}%`,
               h: `${p.hPct}%`,
               showTitle: true,
+              title: p.chartTitle || '',
               showLegend: true,
               catAxisLabelFontFace: 'Noto Sans Arabic',
               valAxisLabelFontFace: 'Noto Sans Arabic',

@@ -109,6 +109,25 @@ describe('SlideCanvasComponent', () => {
     expect(component.activeSlide()?.title).toBe('بونیادی لێکۆڵینەوەی زانستی هاوچەرخ');
   });
 
+  it('should execute a selected academic task and apply the returned slide content', async () => {
+    const refined: Slide = {
+      slideNumber: 1,
+      title: 'پێناسەی زانستیی چەمک',
+      points: ['پێناسەی ورد و فەرمی', 'سنوری چەمک و تایبەتمەندییەکان'],
+      speakerNotes: 'ڕوونکردنەوەی تەواوی چەمک بە زمانی مامۆستایانە',
+      visualSuggestion: 'نەخشەی چەمکسازی'
+    };
+    const refineSpy = vi.spyOn(presentationService, 'refineSlide').mockResolvedValueOnce(refined);
+
+    await component.executeSlideTask(component.activeSlide()!, 'define');
+
+    expect(refineSpy).toHaveBeenCalledOnce();
+    expect(refineSpy.mock.calls[0][1]).toContain('پێناسەی زانستیی ورد');
+    expect(component.activeSlide()?.title).toBe(refined.title);
+    expect(component.activeSlide()?.points).toEqual(refined.points);
+    expect(component.isRefiningSlide()).toBe(false);
+  });
+
   it('should sanitize pasted clipboard content to plain text only', () => {
     const target = document.createElement('p');
     target.textContent = '';

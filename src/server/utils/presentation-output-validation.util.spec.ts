@@ -10,7 +10,15 @@ function makeSlide(slideNumber: number, title = 'Slide ' + slideNumber): Record<
     title,
     subtitle: slideNumber === 2 ? 'سوپاس و پرسیار و وەڵام' : undefined,
     points: ['یەکەم خاڵی زانستی', 'دووەم خاڵی زانستی'],
-    speakerNotes: 'ئەمە وتەی پێشکەشکاری زانستییە بۆ ڕوونکردنەوەی ناوەڕۆک.',
+    speakerNotes: [
+      "لەم سلایدەدا چەمکی سەرەکی بە شێوەیەکی ڕوون و ئەکادیمی پێشکەش دەکرێت. سەرەتا پێناسەی بابەتەکە دەخەینەڕوو و پاشان",
+      "پەیوەندیی نێوان خاڵەکان ڕوون دەکەینەوە. ئەم شیکردنەوەیە گرنگیی هەر بەشێک و کاریگەریی ئەو لەسەر تێگەیشتنی گشتی دیاری",
+      "دەکات. لە کۆتاییدا ئەنجامی ئەم باسە بە سلایدی دواتر دەبەستینەوە. بۆ ئەوەی تێگەیشتنەکە تەواو بێت، پێویستە نموونەکان",
+      "لەگەڵ چوارچێوەی تیۆریی بابەتەکە بەراورد بکرێن و سنووری هەر بانگەشەیەک دیاری بکرێت. هەروەها پەیوەندیی ئەم",
+      "زانیارییانە بە پرسیاری سەرەکیی پێشکەشکردنەکە ڕوون دەکەینەوە، بۆ ئەوەی گوێگر بتوانێت لە نێوان بەشەکاندا بەستەرێکی",
+      "لۆژیکی ببینێت. ئەم ڕێبازە یارمەتی دەدات ناوەڕۆک تەنها زانیارییەکی جیاواز نەبێت، بەڵکوو بە شێوەیەکی ڕێکخراو بگاتە",
+      "ئەنجام.",
+    ].join(' '),
     visualSuggestion: 'هێڵکارییەکی ڕوون و پەیوەندیدار بە بابەتەکە',
     visualLayout: 'bento-grid',
     sources: ['سەرچاوەی ڕاستەقینەی A', 'سەرچاوەی ساختەی B']
@@ -32,6 +40,17 @@ describe('generated presentation output validation', () => {
     expect(result.slides).toHaveLength(2);
     expect(result.slides[0]['sources']).toEqual(['سەرچاوەی ڕاستەقینەی A']);
     expect(result.slides[1]['slideNumber']).toBe(2);
+  });
+
+  it('rejects a deck that ignores all available source records', () => {
+    const payload = makePresentation();
+    payload.slides.forEach(slide => { slide['sources'] = []; });
+
+    expect(() => validateGeneratedPresentationOutput(
+      payload,
+      2,
+      ['OpenAlex source record with a real DOI']
+    )).toThrow(/هیچ سلایدێک بە سەرچاوەی پشتگیری نەکراوە/);
   });
 
   it('rejects a response whose number of slides differs from the requested count', () => {
@@ -56,11 +75,48 @@ describe('generated presentation output validation', () => {
     expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/٢ تا ٦/);
   });
 
+  it('rejects duplicate slide titles and placeholder-length points', () => {
+    const duplicateTitles = makePresentation();
+    duplicateTitles.slides[1]['title'] = duplicateTitles.slides[0]['title'];
+    expect(() => validateGeneratedPresentationOutput(duplicateTitles, 2)).toThrow(/دووبارە بووەتەوە/);
+
+    const shortPoints = makePresentation();
+    shortPoints.slides[0]['points'] = ['کورت', 'خاڵی دووەم'];
+    expect(() => validateGeneratedPresentationOutput(shortPoints, 2)).toThrow(/بەمانا/);
+  });
+
+  it('rejects underdeveloped narration on a content slide', () => {
+    const payload = makePresentation();
+    payload.slides.splice(1, 0, makeSlide(2, 'Middle content slide'));
+    payload.slides[2] = makeSlide(3, 'سوپاس و گفتوگۆ');
+    payload.slides[1]['speakerNotes'] =
+      'ئەمە تێبینییەکی کورتە بۆ سلایدی ناوەڕاست و بەس نییە بۆ پێشکەشکردنی تەواو.';
+    expect(() => validateGeneratedPresentationOutput(payload, 3)).toThrow(/لانیکەم 80 وشە/);
+  });
+
+  it('requires substantial speaker notes rather than a placeholder sentence', () => {
+    const payload = makePresentation();
+    payload.slides[0]['speakerNotes'] = 'تێبینیی کورت.';
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/وتەی پێشکەشکاری/);
+  });
+
   it('requires a closing Q&A or gratitude slide', () => {
     const payload = makePresentation();
     payload.slides[1] = makeSlide(2, 'کۆتایی و پوختە');
     payload.slides[1]['subtitle'] = 'پوختەی بابەت';
     expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/سلایدی کۆتایی/);
+  });
+
+  it('falls back to a renderable layout when a table or diagram has no data', () => {
+    const missingTable = makePresentation();
+    missingTable.slides[0]['visualLayout'] = 'comparison-table';
+    const tableResult = validateGeneratedPresentationOutput(missingTable, 2);
+    expect(tableResult.slides[0]['visualLayout']).toBe('bento-grid');
+
+    const unsupportedDiagram = makePresentation();
+    unsupportedDiagram.slides[0]['visualLayout'] = 'scientific-diagram';
+    const diagramResult = validateGeneratedPresentationOutput(unsupportedDiagram, 2);
+    expect(diagramResult.slides[0]['visualLayout']).toBe('bento-grid');
   });
 
   it('rejects unsupported visual layout names', () => {
@@ -72,12 +128,24 @@ describe('generated presentation output validation', () => {
   it('drops untrusted model-only fields and limits oversized text', () => {
     const payload = makePresentation();
     payload.slides[0]['systemPrompt'] = 'leak';
-    payload.slides[0]['points'] = ['پ'.repeat(900), 'خاڵی دووەم'];
+    payload.slides[0]['points'] = ['پ'.repeat(900), 'خاڵی دووەمی زانستی'];
 
     const result = validateGeneratedPresentationOutput(payload, 2);
     const slide = result.slides[0];
     expect(slide['systemPrompt']).toBeUndefined();
     expect((slide['points'] as string[])[0]).toHaveLength(500);
+  });
+
+  it('keeps a bounded image search query but drops untrusted image URLs and unknown fields', () => {
+    const payload = makePresentation();
+    payload.slides[0]['imageSearchTerms'] = 'renewable energy wind turbine farm';
+    payload.slides[0]['imageUrl'] = 'https://example.com/fake-image.jpg';
+    payload.slides[0]['visualData'] = { image: { url: 'https://example.com/untrusted.jpg' } };
+
+    const result = validateGeneratedPresentationOutput(payload, 2);
+    expect(result.slides[0]['imageSearchTerms']).toBe('renewable energy wind turbine farm');
+    expect(result.slides[0]['imageUrl']).toBeUndefined();
+    expect(result.slides[0]['visualData']).toBeUndefined();
   });
 
   it('rejects percentage claims when the request contains no verified numeric dataset', () => {

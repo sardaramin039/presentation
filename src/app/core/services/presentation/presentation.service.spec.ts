@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { PresentationService } from './presentation.service';
-import { Presentation } from '../../models/presentation.model';
+import { Presentation, Slide } from '../../models/presentation.model';
 import { AuthService } from '../workspace/auth.service';
 
 function makePresentation(slideCount: number): Presentation {
@@ -26,6 +26,7 @@ describe('PresentationService', () => {
   let authService: AuthService;
 
   beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
     TestBed.configureTestingModule({
       providers: [PresentationService]
     });
@@ -35,6 +36,7 @@ describe('PresentationService', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('پێویستە سێرڤسەکە بە دروستی دروست بکرێت', () => {
@@ -45,6 +47,39 @@ describe('PresentationService', () => {
     const initialCount = service.slides().length;
     service.addSlide();
     expect(service.slides().length).toBe(initialCount + 1);
+  });
+
+  it('enforces the 60-slide ceiling across manual slide additions and generated utility slides', () => {
+    const fullDeck = makePresentation(60);
+    service.setPresentation(fullDeck);
+
+    expect(service.canAddSlide()).toBe(false);
+    service.addSlide();
+    expect(service.totalSlidesCount()).toBe(60);
+    expect(service.duplicateSlide(0)).toBe(false);
+
+    service.addClosingQaSlide();
+    expect(service.totalSlidesCount()).toBe(60);
+
+    service.addTimingScheduleSlide();
+    expect(service.totalSlidesCount()).toBe(60);
+
+    const qaBundle = {
+      presentationId: fullDeck.id,
+      generatedAt: new Date().toISOString(),
+      preparationAdvice: 'پشت بە داتای سەرچاوەکان ببەستە.',
+      questions: [{
+        id: 'q1',
+        question: 'پرسیاری تاقیکردنەوە؟',
+        category: 'شیکاری' as const,
+        intent: 'هەڵسەنگاندن',
+        scientificAnswer: 'وەڵامی تاقیکردنەوەی زانستی.',
+        evidenceTip: '',
+        relatedSlideNumber: 1
+      }]
+    };
+    expect(service.addAudienceQaSlide(qaBundle)).toBe(false);
+    expect(service.totalSlidesCount()).toBe(60);
   });
 
   it('should handle empty slide arrays safely in setActiveSlide, nextSlide, and prevSlide', () => {
@@ -104,6 +139,45 @@ describe('PresentationService', () => {
 
     service.prevSlide();
     expect(service.activeSlideIndex()).toBe(1);
+  });
+
+  it('preserves source-backed chart data and image provenance while mapping generated slides', () => {
+    const rawSlide: Slide = {
+      slideNumber: 1,
+      title: 'پێداچوونەوەی توێژینەوەکان',
+      points: ['یەکەم خاڵی زانستی', 'دووەم خاڵی زانستی'],
+      speakerNotes: 'تێبینی بۆ ڕوونکردنەوەی چارت',
+      visualSuggestion: 'چارتی ڕەوتی توێژینەوەکان',
+      imageUrl: 'https://upload.wikimedia.org/example.jpg',
+      visualData: {
+        layout: 'chart-insight',
+        transition: 'fade',
+        chart: {
+          type: 'line',
+          title: 'توێژینەوە بەپێی ساڵ',
+          labels: ['2022', '2023', '2024'],
+          datasets: [{ label: 'OpenAlex works', data: [10, 14, 19] }]
+        },
+        image: {
+          url: 'https://upload.wikimedia.org/example.jpg',
+          searchQuery: 'research',
+          alt: 'Research image',
+          position: 'right',
+          sourceUrl: 'https://commons.wikimedia.org/wiki/File:Example.jpg',
+          license: 'CC BY-SA 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+          attribution: 'Example Photographer'
+        }
+      }
+    };
+    const mapper = (service as unknown as {
+      mapServerSlideToClientSlide: (slide: Slide, index: number, isQuantitative: boolean) => Slide;
+    }).mapServerSlideToClientSlide;
+    const mapped = mapper.call(service, rawSlide, 0, true);
+
+    expect(mapped.visualData?.chart?.datasets[0].data).toEqual([10, 14, 19]);
+    expect(mapped.visualData?.image?.attribution).toBe('Example Photographer');
+    expect(mapped.visualData?.image?.license).toBe('CC BY-SA 4.0');
   });
 
   it('should propagate 429 DAILY_QUOTA_EXCEEDED without falling back to client bypass', async () => {

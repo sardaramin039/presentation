@@ -236,8 +236,10 @@ export class AuthService {
       return this.quotaStatusSignal();
     }
 
+    let hasAuthenticatedToken = false;
     try {
       const idToken = await this.getIdToken();
+      hasAuthenticatedToken = Boolean(idToken);
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (idToken) {
         headers['Authorization'] = `Bearer ${idToken}`;
@@ -252,7 +254,12 @@ export class AuthService {
         this.applyServerQuota(data);
       }
     } catch (err) {
-      console.warn('شکست لە وەرگرتنی پشکی ڕۆژانە لە سێرڤەرەوە:', err);
+      // Anonymous quota snapshots are best-effort. A missing API server is
+      // expected in offline/test contexts; only warn when an authenticated
+      // user's quota refresh failed and needs operational attention.
+      if (hasAuthenticatedToken) {
+        console.warn('شکست لە وەرگرتنی پشکی ڕۆژانە لە سێرڤەرەوە:', err);
+      }
     }
 
     return this.quotaStatusSignal();

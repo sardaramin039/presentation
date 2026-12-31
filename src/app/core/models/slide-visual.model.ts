@@ -18,6 +18,10 @@ export interface SlideVisualData {
     searchQuery: string;
     alt: string;
     position: 'left' | 'right' | 'background-overlay' | 'floating-card';
+    sourceUrl?: string;
+    license?: string;
+    licenseUrl?: string;
+    attribution?: string;
   };
 
   // ٢. ئامار و ژمارەی سەرنجڕاکێش (KPI Callouts)

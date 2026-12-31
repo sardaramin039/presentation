@@ -23,6 +23,12 @@ describe('presentation-extras.util', () => {
     expect(isSafeMediaUrl('vbscript:msgbox(1)')).toBe(false);
     expect(isSafeMediaUrl('data:text/html,<script>alert(1)</script>')).toBe(false);
     expect(isSafeMediaUrl('https://picsum.photos/800/600')).toBe(false);
+    expect(isSafeMediaUrl('http://example.org/chart.png')).toBe(false);
+    expect(isSafeMediaUrl('//third-party.example/tracker.png')).toBe(false);
+    expect(isSafeMediaUrl('///third-party.example/tracker.png')).toBe(false);
+    expect(isSafeMediaUrl('/\\\\third-party.example/tracker.png')).toBe(false);
+    expect(isSafeMediaUrl('/assets/chart.png')).toBe(true);
+    expect(isSafeMediaUrl('https://user:password@example.org/chart.png')).toBe(false);
     expect(isSafeMediaUrl('')).toBe(false);
     expect(isSafeMediaUrl(null)).toBe(false);
   });
@@ -111,6 +117,21 @@ describe('presentation-extras.util', () => {
     );
     expect(imported.academicLevel).toBe('postgrad');
     expect(imported.slides.length).toBe(1);
+
     expect(imported.slides[0].imageUrl).toBeUndefined();
+
+    const sixtySlides = Array.from({ length: 60 }, (_, index) => ({
+      title: `Slide ${index + 1}`,
+      points: ['First point', 'Second point']
+    }));
+    expect(parseImportedPresentationJson(JSON.stringify({ title: 'Sixty slides', slides: sixtySlides })).slides)
+      .toHaveLength(60);
+
+    const sixtyOneSlides = [...sixtySlides, { title: 'Slide 61', points: ['First point'] }];
+    expect(() => parseImportedPresentationJson(JSON.stringify({
+      title: 'Over-limit deck',
+      slides: sixtyOneSlides
+    }))).toThrow(/٦٠ سلاید/);
+
   });
 });

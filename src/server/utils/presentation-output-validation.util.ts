@@ -94,6 +94,7 @@ export function validateGeneratedPresentationOutput(
     }
   }
 
+  const seenSlideTitles = new Set<string>();
   const validatedSlides = slides.map((slide, index): Record<string, unknown> => {
     const slideNumberExpected = index + 1;
     if (!isRecord(slide)) {
@@ -108,10 +109,8 @@ export function validateGeneratedPresentationOutput(
     const subtitle = boundedString(slide['subtitle'], 500);
     const speakerNotes = boundedString(slide['speakerNotes'], 12_000);
     const visualSuggestion = boundedString(slide['visualSuggestion'], 1_000);
+    const imageSearchTerms = boundedString(slide['imageSearchTerms'], 180);
     const requestedLayout = boundedString(slide['visualLayout'], 80);
-    const visualLayout = requestedLayout === 'stat-kpi-dashboard' || requestedLayout === 'chart-insight'
-      ? 'bento-grid'
-      : requestedLayout;
     const points = Array.isArray(slide['points'])
       ? slide['points'].map(point => boundedString(point, 500)).filter(Boolean)
       : [];
@@ -119,11 +118,33 @@ export function validateGeneratedPresentationOutput(
     if (!slideTitle) {
       throw new PresentationOutputValidationError('ناونیشانی سلایدی ' + slideNumberExpected + ' بەتاڵە.');
     }
+    const normalizedTitle = normalizeSource(slideTitle);
+    if (seenSlideTitles.has(normalizedTitle)) {
+      throw new PresentationOutputValidationError('ناونیشانی سلایدی ' + slideNumberExpected + ' دووبارە بووەتەوە؛ هەر سلایدێک دەبێت تەوەرێکی جیاواز بگرێتەوە.');
+    }
+    seenSlideTitles.add(normalizedTitle);
     if (points.length < 2 || points.length > 6) {
       throw new PresentationOutputValidationError('سلایدی ' + slideNumberExpected + ' دەبێت لە نێوان ٢ تا ٦ خاڵی هەبێت.');
     }
-    if (!speakerNotes || speakerNotes.length < 10) {
-      throw new PresentationOutputValidationError('وتەی پێشکەشکاری سلایدی ' + slideNumberExpected + ' نادروستە.');
+    if (points.some(point => point.length < 12)) {
+      throw new PresentationOutputValidationError('هەموو خاڵەکانی سلایدی ' + slideNumberExpected + ' دەبێت زانیاریی بەمانا و ڕوون بگەیەنن.');
+    }
+    const speakerWordCount = speakerNotes.split(/\s+/u).filter(Boolean).length;
+    // Match the generation brief: a full script, not a short note. A single-slide
+    // deck serves as both opening and closing, so use the closing threshold.
+    const minimumSpeakerWords = slides.length === 1
+      ? 60
+      : slideNumberExpected === 1
+        ? 40
+        : slideNumberExpected === slides.length
+          ? 60
+          : 80;
+    if (!speakerNotes || speakerWordCount < minimumSpeakerWords) {
+      throw new PresentationOutputValidationError(
+        'وتەی پێشکەشکاری سلایدی ' + slideNumberExpected +
+        ' دەبێت لانیکەم ' + minimumSpeakerWords + ' وشەی تەواوی هەبێت؛ ئێستا ' +
+        speakerWordCount + ' وشەیە.'
+      );
     }
     if (!visualSuggestion) {
       throw new PresentationOutputValidationError('پێشنیاری دیزاینی سلایدی ' + slideNumberExpected + ' نادروستە.');
@@ -139,6 +160,13 @@ export function validateGeneratedPresentationOutput(
       .filter((source): source is string => Boolean(source)))];
 
     const comparisonTable = validateComparisonTable(slide['comparisonTable'], slideNumberExpected);
+    // Never select a visual layout that has no renderable data behind it.
+    const visualLayout = requestedLayout === 'stat-kpi-dashboard' ||
+      requestedLayout === 'chart-insight' ||
+      requestedLayout === 'scientific-diagram' ||
+      (requestedLayout === 'comparison-table' && !comparisonTable)
+      ? 'bento-grid'
+      : requestedLayout;
     const quantitativeText = [
       slideTitle,
       subtitle,
@@ -162,10 +190,19 @@ export function validateGeneratedPresentationOutput(
       speakerNotes,
       visualSuggestion,
       visualLayout,
+      ...(imageSearchTerms ? { imageSearchTerms } : {}),
       sources: safeSources,
       ...(comparisonTable ? { comparisonTable } : {})
     };
   });
+
+  if (allowedSources.size > 0 && !validatedSlides.some(slide =>
+    Array.isArray(slide['sources']) && (slide['sources'] as string[]).length > 0
+  )) {
+    throw new PresentationOutputValidationError(
+      'تۆماری سەرچاوەی بەردەست هەیە، بەڵام هیچ سلایدێک بە سەرچاوەی پشتگیری نەکراوە.'
+    );
+  }
 
   const lastSlide = validatedSlides[validatedSlides.length - 1];
   const closingText = (String(lastSlide['title'] ?? '') + ' ' + String(lastSlide['subtitle'] ?? '')).toLocaleLowerCase();

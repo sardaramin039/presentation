@@ -1,6 +1,7 @@
 import { AcademicLevel, Presentation, PresentationTimingSchedule, Slide } from '../models/presentation.model';
 import { formatSuggestedMinutes } from './presentation-timing.util';
 import { getCachedAudienceQa, isAudienceQaPredictionSlide } from './presenter-prep.util';
+import { MAX_PRESENTATION_SLIDES } from './cloud-persistence-limits.util';
 
 export interface SlideReadinessReport {
   hasTitle: boolean;
@@ -38,20 +39,47 @@ export function sanitizeExportFilename(rawName: string | null | undefined, fallb
  */
 export function isSafeMediaUrl(url: string | null | undefined): boolean {
   if (!url || typeof url !== 'string') return false;
+
   const trimmed = url.trim();
   if (!trimmed) return false;
-  if (trimmed.toLowerCase().includes('picsum.photos')) return false;
+  const containsControlCharacter = Array.from(trimmed).some(character => {
+    const codePoint = character.codePointAt(0) ?? 0;
+    return codePoint < 0x20 || codePoint === 0x7f;
+  });
+  if (containsControlCharacter) return false;
+
   const lower = trimmed.toLowerCase();
-  if (lower.startsWith('javascript:') || lower.startsWith('vbscript:') || lower.startsWith('data:text/html')) {
-    return false;
+  if (lower.startsWith('https://')) {
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === 'https:' &&
+        Boolean(parsed.hostname) &&
+        !parsed.username &&
+        !parsed.password &&
+        parsed.hostname !== 'picsum.photos' &&
+        !parsed.hostname.endsWith('.picsum.photos');
+    } catch {
+      return false;
+    }
   }
-  return (
-    lower.startsWith('https://') ||
-    lower.startsWith('http://') ||
-    lower.startsWith('data:image/') ||
-    lower.startsWith('blob:') ||
-    lower.startsWith('/')
-  );
+
+  if (lower.startsWith('data:image/')) {
+    return /^data:image\/[a-z0-9.+-]+(?:;|,)/i.test(trimmed);
+  }
+
+  if (lower.startsWith('blob:')) {
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.protocol === 'blob:' &&
+        (typeof window === 'undefined' || parsed.origin === window.location.origin);
+    } catch {
+      return false;
+    }
+  }
+
+  // Only same-origin absolute paths are accepted. Network-path references such
+  // as //third-party.example/image are external URLs and must not pass this guard.
+  return /^\/(?![\\/])/.test(trimmed);
 }
 
 /**
@@ -233,13 +261,16 @@ export function parseImportedPresentationJson(rawJson: string): Presentation {
   if (rawSlides.length === 0) {
     throw new Error('هیچ سلایدێک لەناو ئەم فایلەدا نەدۆزرایەوە.');
   }
+  if (rawSlides.length > MAX_PRESENTATION_SLIDES) {
+    throw new Error('ئەم پێشکەشکردنە زیاتر لە ٦٠ سلایدی تێدایە؛ بۆ پاراستنی هەموو ناوەڕۆکەکە، فایلەکە بە بێ بڕینەوە هاوردە نەکرا.');
+  }
 
   const rawLevel = typeof obj['academicLevel'] === 'string' ? obj['academicLevel'] : 'bachelor';
   const academicLevel: AcademicLevel = VALID_ACADEMIC_LEVELS.includes(rawLevel as AcademicLevel)
     ? (rawLevel as AcademicLevel)
     : 'bachelor';
 
-  const slides: Slide[] = rawSlides.slice(0, 60).map((item, idx) => {
+  const slides: Slide[] = rawSlides.map((item, idx) => {
     const s = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
     const pointsSource = Array.isArray(s['points']) ? s['points'] : (Array.isArray(s['bulletPoints']) ? s['bulletPoints'] : []);
     const points = pointsSource
