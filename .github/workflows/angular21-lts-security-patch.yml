@@ -31,11 +31,34 @@ jobs:
       - name: Install baseline dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Apply Angular 21.2.28 security patch to lockfile only
+      - name: Align Angular 21 framework package ranges at patched LTS
         run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const path = 'package.json';
+          const pkg = JSON.parse(readFileSync(path, 'utf8'));
+          const runtime = [
+            '@angular/common',
+            '@angular/compiler',
+            '@angular/core',
+            '@angular/forms',
+            '@angular/platform-browser',
+            '@angular/platform-server',
+            '@angular/router'
+          ];
+          const development = ['@angular/compiler-cli'];
+          for (const name of runtime) {
+            if (!pkg.dependencies?.[name]) throw new Error('Missing runtime dependency: ' + name);
+            pkg.dependencies[name] = '^21.2.28';
+          }
+          for (const name of development) {
+            if (!pkg.devDependencies?.[name]) throw new Error('Missing dev dependency: ' + name);
+            pkg.devDependencies[name] = '^21.2.28';
+          }
+          writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n');
+          NODE
           rm -rf node_modules
-          npx --yes npm@11.21.3 install --package-lock-only --no-save --ignore-scripts --no-audit --no-fund @angular/common@21.2.28 @angular/compiler@21.2.28 @angular/compiler-cli@21.2.28 @angular/core@21.2.28 @angular/forms@21.2.28 @angular/platform-browser@21.2.28 @angular/platform-server@21.2.28 @angular/router@21.2.28
-          git diff --exit-code -- package.json
+          npx --yes npm@11.21.3 install --package-lock-only --ignore-scripts --no-audit --no-fund
           git status --short
 
       - name: Reinstall with Node 22 bundled npm
@@ -132,13 +155,13 @@ jobs:
           })), null, 2));
           NODE
 
-      - name: Commit verified lockfile-only Angular patch
+      - name: Commit verified Angular 21 patch and lockfile
         if: success()
         run: |
           git diff --exit-code -- package.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
+          git add package.json package-lock.json
           if git diff --cached --quiet; then
             echo "No lockfile changes to commit."
           else
