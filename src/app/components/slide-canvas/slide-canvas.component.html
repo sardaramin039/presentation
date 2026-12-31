@@ -1,13 +1,22 @@
 <div class="w-full sm:h-full flex flex-col items-center justify-start sm:justify-between gap-2.5 sm:gap-3 p-2.5 sm:p-4 md:p-6 pb-4 sm:pb-6 sm:overflow-y-auto">
   @if (actionError()) {
-    <div class="w-full max-w-5xl mb-3 bg-rose-950/90 border border-rose-700/60 text-rose-200 px-4 py-2 rounded-xl text-xs flex items-center justify-between shadow-lg">
-      <div class="flex items-center gap-2">
-        <mat-icon class="text-sm text-rose-400">error_outline</mat-icon>
-        <span>{{ actionError() }}</span>
+    <div class="w-full max-w-5xl bg-rose-950/90 border border-rose-700/60 text-rose-100 px-3 sm:px-4 py-2 rounded-xl text-xs flex flex-wrap items-center justify-between gap-2 shadow-lg shrink-0">
+      <div class="flex items-center gap-2 min-w-0">
+        <mat-icon class="text-sm text-rose-400 shrink-0">error_outline</mat-icon>
+        <span class="leading-relaxed">{{ actionError() }}</span>
       </div>
-      <button type="button" (click)="actionError.set('')" class="text-rose-300 hover:text-white cursor-pointer">
-        <mat-icon class="text-sm">close</mat-icon>
-      </button>
+      <div class="flex items-center gap-2 shrink-0">
+        @if (requiresSignIn()) {
+          <button type="button" (click)="signIn()"
+            class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer">
+            <mat-icon class="text-xs">login</mat-icon>
+            <span>چوونەژوورەوە</span>
+          </button>
+        }
+        <button type="button" (click)="dismissActionError()" class="text-rose-300 hover:text-white cursor-pointer" aria-label="داخستن">
+          <mat-icon class="text-sm">close</mat-icon>
+        </button>
+      </div>
     </div>
   }
 

@@ -30,11 +30,29 @@ export class SlideCanvasComponent {
   readonly isRefiningSlide = signal<boolean>(false);
   readonly isGeneratingVisual = signal<boolean>(false);
   readonly actionError = signal<string>('');
+  readonly requiresSignIn = signal<boolean>(false);
 
   private readonly clearErrorOnSlideChange = effect(() => {
     this.presentationService.activeSlideIndex?.();
-    untracked(() => this.actionError.set(''));
+    untracked(() => {
+      this.actionError.set('');
+      this.requiresSignIn.set(false);
+    });
   });
+
+  dismissActionError(): void {
+    this.actionError.set('');
+    this.requiresSignIn.set(false);
+  }
+
+  async signIn(): Promise<void> {
+    try {
+      await this.authService.signInWithGoogle();
+      this.dismissActionError();
+    } catch (err) {
+      console.warn('Google sign-in canceled or failed:', err);
+    }
+  }
 
   // وەرگرتنی سلایدی چالاک لە PresentationServiceـەوە بەبێ هیچ داتا یان وێنەیەکی ساختە
   readonly activeSlide = computed<Slide | null>(() => {
@@ -234,17 +252,21 @@ export class SlideCanvasComponent {
 
     try {
       this.isGeneratingVisual.set(true);
-      this.actionError.set('');
+      this.dismissActionError();
 
       const idToken = await this.authService.getIdToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (idToken) {
-        headers['Authorization'] = `Bearer ${idToken}`;
+      if (!idToken) {
+        this.requiresSignIn.set(true);
+        this.actionError.set('بۆ دروستکردنی وێنەی زانستی بە ژیریی دەستکرد، تکایە سەرەتا بە هەژماری Google بچۆ ژوورەوە.');
+        return;
       }
 
       const response = await fetch('/api/ai/generate-image', {
         method: 'POST',
-        headers,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`
+        },
         body: JSON.stringify({
           title: slide.title,
           points: slide.bulletPoints || slide.points || [],
@@ -255,6 +277,11 @@ export class SlideCanvasComponent {
 
       if (!response.ok) {
         const errBody = await response.json().catch(() => ({}));
+        if (response.status === 401 || String(errBody?.code || '').startsWith('UNAUTHORIZED_')) {
+          this.requiresSignIn.set(true);
+          this.actionError.set('بۆ دروستکردنی وێنەی زانستی بە ژیریی دەستکرد، تکایە سەرەتا بە هەژماری Google بچۆ ژوورەوە.');
+          return;
+        }
         throw new Error(errBody?.error || 'دروستکردنی وێنە یان هێڵکاریی زانستی سەرکەوتوو نەبوو.');
       }
 
@@ -290,12 +317,15 @@ export class SlideCanvasComponent {
       });
       this.triggerAutosave();
     } catch (err: unknown) {
-      console.error('Contextual visual generation failed:', err);
-      this.actionError.set(
-        err instanceof Error && err.message
-          ? err.message
-          : 'دروستکردنی وێنەی زانستی بە ژیری دەستکرد سەرکەوتوو نەبوو.'
-      );
+      const msg = err instanceof Error && err.message ? err.message : '';
+      if (msg.includes('Missing Bearer Token') || msg.includes('لۆگین بکەیت')) {
+        this.requiresSignIn.set(true);
+        this.actionError.set('بۆ دروستکردنی وێنەی زانستی بە ژیریی دەستکرد، تکایە سەرەتا بە هەژماری Google بچۆ ژوورەوە.');
+        console.warn('Contextual visual generation requires sign-in.');
+      } else {
+        console.warn('Contextual visual generation failed:', err);
+        this.actionError.set(msg || 'دروستکردنی وێنەی زانستی بە ژیری دەستکرد سەرکەوتوو نەبوو.');
+      }
     } finally {
       this.isGeneratingVisual.set(false);
     }
@@ -311,18 +341,21 @@ export class SlideCanvasComponent {
 
     try {
       this.isRefiningSlide.set(true);
-      this.actionError.set('');
+      this.dismissActionError();
 
       const refined = await this.presentationService.refineSlide(slide, instruction, academicLevel);
       this.presentationService.updateSlide(this.activeSlideIndex(), refined);
       this.triggerAutosave();
     } catch (err: unknown) {
-      console.error('On-slide AI refinement error:', err);
-      this.actionError.set(
-        err instanceof Error && err.message
-          ? err.message
-          : 'باشترکردنی سلاید بە ژیری دەستکرد سەرکەوتوو نەبوو؛ تکایە دووبارە هەوڵ بدەرەوە.'
-      );
+      const msg = err instanceof Error && err.message ? err.message : '';
+      if (msg.includes('Missing Bearer Token') || msg.includes('لۆگین بکەیت')) {
+        this.requiresSignIn.set(true);
+        this.actionError.set('بۆ باشترکردنی سلاید بە ژیریی دەستکرد، تکایە سەرەتا بە هەژماری Google بچۆ ژوورەوە.');
+        console.warn('On-slide AI refinement requires sign-in.');
+      } else {
+        console.warn('On-slide AI refinement error:', err);
+        this.actionError.set(msg || 'باشترکردنی سلاید بە ژیری دەستکرد سەرکەوتوو نەبوو؛ تکایە دووبارە هەوڵ بدەرەوە.');
+      }
     } finally {
       this.isRefiningSlide.set(false);
     }

@@ -810,13 +810,15 @@ export class PresentationModalsComponent implements OnDestroy {
     try {
       this.isGeneratingModalVisual.set(true);
       const idToken = await this.authService.getIdToken();
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (idToken) {
-        headers['Authorization'] = `Bearer ${idToken}`;
+      if (!idToken) {
+        return;
       }
       const response = await fetch('/api/ai/generate-image', {
         method: 'POST',
-        headers,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`
+        },
         body: JSON.stringify({
           title: slide.title,
           points: slide.points || [],

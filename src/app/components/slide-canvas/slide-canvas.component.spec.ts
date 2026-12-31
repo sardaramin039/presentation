@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { SlideCanvasComponent } from './slide-canvas.component';
 import { PresentationService } from '../../core/services/presentation/presentation.service';
+import { AuthService } from '../../core/services/workspace/auth.service';
 import { Slide } from '../../core/models/presentation.model';
 
 describe('SlideCanvasComponent', () => {
@@ -57,6 +58,8 @@ describe('SlideCanvasComponent', () => {
   });
 
   it('should generate a contextual visual via /api/ai/generate-image without picsum URLs', async () => {
+    const authService = TestBed.inject(AuthService);
+    vi.spyOn(authService, 'getIdToken').mockResolvedValueOnce('mock-id-token');
     const fakeSvg = '<svg viewBox="0 0 800 450" xmlns="http://www.w3.org/2000/svg"><rect width="800" height="450"/></svg>';
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,
@@ -74,6 +77,18 @@ describe('SlideCanvasComponent', () => {
     expect(updated.svgDiagram).toContain('<svg');
     expect(component.getValidVisualUrl(updated)).toContain('data:image/svg+xml');
     expect(component.getValidVisualUrl(updated)).not.toContain('picsum.photos');
+  });
+
+  it('should prompt for sign-in without sending an unauthenticated /api/ai/generate-image request', async () => {
+    const authService = TestBed.inject(AuthService);
+    vi.spyOn(authService, 'getIdToken').mockResolvedValueOnce(null);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    await component.generateContextualVisual(component.activeSlide()!);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(component.requiresSignIn()).toBe(true);
+    expect(component.actionError()).toContain('بچۆ ژوورەوە');
   });
 
   it('should enhance slide content using PresentationService.refineSlide and update loading state', async () => {

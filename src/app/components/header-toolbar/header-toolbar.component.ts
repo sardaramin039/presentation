@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { PresentationService } from '../../core/services/presentation/presentation.service';
 import { ExportService } from '../../core/services/workspace/export.service';
+import { AuthService } from '../../core/services/workspace/auth.service';
 
 @Component({
   selector: 'app-header-toolbar',
@@ -14,6 +15,7 @@ import { ExportService } from '../../core/services/workspace/export.service';
 export class HeaderToolbarComponent {
   readonly presentationService = inject(PresentationService);
   readonly exportService = inject(ExportService);
+  readonly authService = inject(AuthService);
 
   readonly activeTab = input<'design' | 'research' | 'review' | null>(null);
   readonly activeRightTab = input<'design' | 'research' | 'review' | null>(null);
@@ -98,5 +100,19 @@ export class HeaderToolbarComponent {
         console.error('HeaderToolbar PDF export failed:', e);
       }
     }
+  }
+
+  async onSignIn(): Promise<void> {
+    this.closeMoreMenu();
+    try {
+      await this.authService.signInWithGoogle();
+    } catch (err) {
+      console.warn('Google sign-in canceled or failed:', err);
+    }
+  }
+
+  async onSignOut(): Promise<void> {
+    this.closeMoreMenu();
+    await this.authService.signOutUser();
   }
 }
