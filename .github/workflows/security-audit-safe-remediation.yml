@@ -28,26 +28,31 @@ jobs:
           node-version: "22"
           cache: npm
 
+      - name: Print toolchain versions
+        run: |
+          node --version
+          npm --version
+
       - name: Install current locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Apply npm semver-compatible fixes to lockfile only
+      - name: Apply semver-compatible fixes using npm 11 lockfile resolver
         shell: bash
         run: |
           set +e
-          npm audit fix --package-lock-only --no-fund
+          npx --yes npm@11.21.3 audit fix --package-lock-only --no-fund
           fix_status=$?
           set -e
-          echo "npm_audit_fix_exit_code=$fix_status" >> "$GITHUB_STEP_SUMMARY"
+          echo "npm_11_audit_fix_exit_code=$fix_status" >> "$GITHUB_STEP_SUMMARY"
           git diff --exit-code -- package.json
           git status --short
           if git diff --quiet -- package-lock.json; then
-            echo "No package-lock changes produced by the safe audit fix." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "No package-lock changes produced by the semver-compatible fix." | tee -a "$GITHUB_STEP_SUMMARY"
           else
-            echo "A lockfile-only update was produced; the manifest remains unchanged." | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "Lockfile-only updates produced; package.json remains unchanged." | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Reinstall and verify lockfile consistency
+      - name: Reinstall with the Node 22 bundled npm
         run: npm ci --no-audit --no-fund
 
       - name: Run ESLint
@@ -97,7 +102,7 @@ jobs:
 
           await writeFile(
             'firebase-applet-config.json',
-            JSON.stringify(config, null, 2) + '\\n',
+            JSON.stringify(config, null, 2) + '\n',
             'utf8'
           );
           NODE
@@ -107,11 +112,7 @@ jobs:
           GCLOUD_PROJECT: demo-presentation
           FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
           FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
-        run: |
-          firebase --config firebase.emulator.json emulators:exec \\
-            --project demo-presentation \\
-            --only auth,firestore \\
-            "node scripts/firebase-emulator-smoke.mjs && npm run build -- --configuration production && playwright test --config=playwright.config.mjs"
+        run: firebase --config firebase.emulator.json emulators:exec --project demo-presentation --only auth,firestore "node scripts/firebase-emulator-smoke.mjs && npm run build -- --configuration production && playwright test --config=playwright.config.mjs"
 
       - name: Report remaining dependency advisories
         if: always()
@@ -142,9 +143,9 @@ jobs:
           console.log(JSON.stringify(packages, null, 2));
           await import('node:fs/promises').then(({ appendFile }) =>
             appendFile(process.env.GITHUB_STEP_SUMMARY,
-              '\\n### npm audit after safe remediation\\n\\n```json\\n' +
+              '\n### npm audit after safe remediation\n' +
               JSON.stringify(summary, null, 2) +
-              '\\n```\\n', 'utf8'));
+              '\n', 'utf8'));
           NODE
 
       - name: Commit verified lockfile-only remediation
