@@ -1,0 +1,163 @@
+name: Safe dependency remediation trial
+
+on:
+  push:
+    branches:
+      - security-audit-safe-remediation
+
+permissions:
+  contents: write
+
+concurrency:
+  group: safe-dependency-remediation
+  cancel-in-progress: false
+
+jobs:
+  safe-remediation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out isolated remediation branch
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install current locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Apply npm semver-compatible fixes to lockfile only
+        shell: bash
+        run: |
+          set +e
+          npm audit fix --package-lock-only --no-fund
+          fix_status=$?
+          set -e
+          echo "npm_audit_fix_exit_code=$fix_status" >> "$GITHUB_STEP_SUMMARY"
+          git diff --exit-code -- package.json
+          git status --short
+          if git diff --quiet -- package-lock.json; then
+            echo "No package-lock changes produced by the safe audit fix." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "A lockfile-only update was produced; the manifest remains unchanged." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Reinstall and verify lockfile consistency
+        run: npm ci --no-audit --no-fund
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: TypeScript type check
+        run: npx tsc -p tsconfig.app.json --noEmit
+
+      - name: Run Vitest suite
+        run: npm test -- --reporter=dot
+
+      - name: Build production application
+        run: npm run build -- --configuration production
+
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install pinned E2E tools outside application dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/e2e-tools"
+          npm install --prefix "$RUNNER_TEMP/e2e-tools" --no-audit --no-fund --no-save firebase-tools@16.0.1 @playwright/test@1.66.1
+          mkdir -p node_modules/@playwright
+          ln -s "$RUNNER_TEMP/e2e-tools/node_modules/@playwright/test" node_modules/@playwright/test
+          echo "$RUNNER_TEMP/e2e-tools/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Install Chromium
+        run: playwright install --with-deps chromium
+
+      - name: Configure isolated demo Firebase project
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFile } from 'node:fs/promises';
+
+          const config = {
+            projectId: 'demo-presentation',
+            appId: '1:123456789012:web:abcdef0123456789abcdef',
+            apiKey: 'demo-api-key',
+            authDomain: 'localhost',
+            firestoreDatabaseId: '(default)',
+            storageBucket: 'demo-presentation.appspot.com',
+            messagingSenderId: '123456789012',
+            measurementId: ''
+          };
+
+          await writeFile(
+            'firebase-applet-config.json',
+            JSON.stringify(config, null, 2) + '\\n',
+            'utf8'
+          );
+          NODE
+
+      - name: Run Firebase emulator and desktop/mobile Playwright E2E
+        env:
+          GCLOUD_PROJECT: demo-presentation
+          FIREBASE_AUTH_EMULATOR_HOST: 127.0.0.1:9099
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+        run: |
+          firebase --config firebase.emulator.json emulators:exec \\
+            --project demo-presentation \\
+            --only auth,firestore \\
+            "node scripts/firebase-emulator-smoke.mjs && npm run build -- --configuration production && playwright test --config=playwright.config.mjs"
+
+      - name: Report remaining dependency advisories
+        if: always()
+        shell: bash
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+
+          const report = JSON.parse(readFileSync(process.env.RUNNER_TEMP + '/npm-audit.json', 'utf8'));
+          const vulnerabilities = report.metadata?.vulnerabilities ?? {};
+          const summary = {
+            total: vulnerabilities.total ?? 0,
+            info: vulnerabilities.info ?? 0,
+            low: vulnerabilities.low ?? 0,
+            moderate: vulnerabilities.moderate ?? 0,
+            high: vulnerabilities.high ?? 0,
+            critical: vulnerabilities.critical ?? 0
+          };
+          console.log('npm audit after semver-compatible remediation:', JSON.stringify(summary));
+          const packages = Object.entries(report.vulnerabilities ?? {}).map(([name, item]) => ({
+            name,
+            severity: item.severity,
+            direct: item.isDirect,
+            range: item.range,
+            fixAvailable: item.fixAvailable
+          }));
+          console.log(JSON.stringify(packages, null, 2));
+          await import('node:fs/promises').then(({ appendFile }) =>
+            appendFile(process.env.GITHUB_STEP_SUMMARY,
+              '\\n### npm audit after safe remediation\\n\\n```json\\n' +
+              JSON.stringify(summary, null, 2) +
+              '\\n```\\n', 'utf8'));
+          NODE
+
+      - name: Commit verified lockfile-only remediation
+        if: success()
+        shell: bash
+        run: |
+          git diff --exit-code -- package.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if git diff --cached --quiet; then
+            echo "No lockfile changes to commit."
+          else
+            git commit -m "chore(deps): apply semver-compatible audit fixes"
+            git push origin HEAD:security-audit-safe-remediation
+          fi
