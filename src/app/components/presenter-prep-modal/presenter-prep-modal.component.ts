@@ -95,6 +95,15 @@ export type PrepModalTab = 'timing' | 'qa';
             <div class="flex items-center gap-2">
               <button
                 type="button"
+                (click)="downloadSpeakerScriptDocx()"
+                [disabled]="!presentation.slides.length"
+                class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                aria-label="داگرتنی وتەی پێشکەشکار بە فۆرماتی Word">
+                <mat-icon class="text-sm">description</mat-icon>
+                <span>وتەی پێشکەشکار (.DOCX)</span>
+              </button>
+              <button
+                type="button"
                 (click)="downloadPrepGuide()"
                 class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
                 <mat-icon class="text-sm text-emerald-400">description</mat-icon>
@@ -647,6 +656,11 @@ export class PresenterPrepModalComponent implements OnChanges, OnDestroy {
     this.exportService.copyToClipboard(text);
     this.copiedQuestionId.set(id);
     this.scheduleTimer(() => this.copiedQuestionId.set(null), 1800);
+  }
+
+  downloadSpeakerScriptDocx(): void {
+    if (!this.presentation?.slides?.length) return;
+    this.exportService.exportSpeakerNotesToDocx(this.presentation);
   }
 
   downloadPrepGuide(): void {

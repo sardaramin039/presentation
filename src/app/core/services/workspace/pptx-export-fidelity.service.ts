@@ -1,5 +1,4 @@
 import { Injectable } from '@angular/core';
-import pptxgen from 'pptxgenjs';
 import { ExportSpecification, TextElement, ChartElement, TableElement, ImageElement, CitationElement } from '../../models/slide-design.model';
 import { EditablePresentationModel, EditableSlideModel, EditablePptxObject } from './editable-pptx-object-model.service';
 import { sanitizeExportFilename } from '../../utils/presentation-extras.util';
@@ -117,7 +116,10 @@ export class PptxExportFidelityService {
     let preservedImagesCount = 0;
 
     try {
-      const pptx = new pptxgen();
+      // This alternate export path is on-demand too; keep pptxgenjs out of the
+      // initial editor bundle until a user explicitly requests a PPTX export.
+      const { default: PptxGenJS } = await import('pptxgenjs');
+      const pptx = new PptxGenJS();
 
       pptx.title = exportSpec.title;
       pptx.author = exportSpec.metadata?.author || 'بزوێنەری ئاسۆ - دکتۆرا و ماستەر';

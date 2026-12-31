@@ -13,140 +13,101 @@ import { HistoryService } from '../core/services/workspace/history.service';
   standalone: true,
   imports: [CommonModule, FormsModule, MatIconModule],
   template: `
-    <div id="controls-panel" class="w-full shrink-0 p-4 bg-slate-950 flex flex-col gap-5 font-sans">
+    <div id="controls-panel" class="creation-panel" dir="rtl">
+      <div class="creation-panel-heading">
+        <span class="creation-kicker">لە بیرۆکەوە بۆ پێشکەشکردن</span>
+        <h2>دروستکردنی پێشکەشکردن</h2>
+        <p>تەنها بابەتەکەت بنووسە و هەڵبژاردە سەرەکییەکان دیاری بکە.</p>
+      </div>
 
-      <!-- Core Creation Form (Single Clean Flow) -->
-      <section class="flex flex-col gap-4">
-        <div class="flex flex-col gap-1.5">
-          <label for="topic-input" class="text-xs font-semibold text-slate-200">بابەتی سیمینار یان پرێزێنتەیشن</label>
-          <textarea
-            id="topic-input"
-            [(ngModel)]="topic"
-            (ngModelChange)="topicChange.emit($event)"
-            rows="3"
-            placeholder="نموونە: کاریگەریی ژیریی دەستکرد لەسەر پەروەردە..."
-            class="w-full text-sm p-3 rounded-xl bg-slate-900 border border-slate-800 focus:border-indigo-500 transition-colors outline-none resize-none leading-relaxed text-slate-100 placeholder:text-slate-500"></textarea>
-        </div>
+      <section class="creation-form">
+        <label for="topic-input" class="creation-label">١. بابەتی پێشکەشکردن</label>
+        <textarea id="topic-input" [(ngModel)]="topic" (ngModelChange)="topicChange.emit($event)"
+          rows="4" placeholder="بابەتەکەت بە ڕوونی بنووسە...&#10;نموونە: کاریگەریی ژیریی دەستکرد لەسەر پەروەردە"
+          class="creation-topic-input"></textarea>
+        <p class="creation-helper">بابەتێکی دیاریکراو بنووسە بۆ ئەنجامی وردتر و پەیوەستتر.</p>
 
-        <!-- Compact 3-Option Level Segmented Control -->
-        <div class="flex flex-col gap-1.5">
-          <span class="text-xs font-semibold text-slate-300">ئاستی ئەکادیمی</span>
-          <div class="grid grid-cols-3 gap-1 p-1 bg-slate-900 rounded-xl border border-slate-800">
+        <fieldset class="creation-fieldset">
+          <legend class="creation-label">٢. ئاستی ئەکادیمی</legend>
+          <div class="creation-level-grid">
             <button type="button" (click)="setAcademicLevel('qutabxana')"
-              [class]="academicLevel === 'qutabxana' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'"
-              class="py-1.5 px-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer truncate">
-              قوتابخانە
+              class="creation-level-choice" [class.is-active]="academicLevel === 'qutabxana'"
+              [attr.aria-pressed]="academicLevel === 'qutabxana'">
+              <mat-icon>school</mat-icon><strong>قوتابخانە</strong><small>ئاسان و فێرکاری</small>
             </button>
             <button type="button" (click)="setAcademicLevel('bachelor')"
-              [class]="academicLevel === 'bachelor' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'"
-              class="py-1.5 px-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer truncate">
-              بەکالۆریۆس
+              class="creation-level-choice" [class.is-active]="academicLevel === 'bachelor'"
+              [attr.aria-pressed]="academicLevel === 'bachelor'">
+              <mat-icon>account_balance</mat-icon><strong>زانکۆ</strong><small>ئاستی بەکالۆریۆس</small>
             </button>
             <button type="button" (click)="setAcademicLevel('postgrad')"
-              [class]="academicLevel === 'postgrad' ? 'bg-indigo-600 text-white' : 'text-slate-400 hover:text-slate-200'"
-              class="py-1.5 px-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer truncate">
-              ماستەر/دکتۆرا
+              class="creation-level-choice" [class.is-active]="academicLevel === 'postgrad'"
+              [attr.aria-pressed]="academicLevel === 'postgrad'">
+              <mat-icon>workspace_premium</mat-icon><strong>ماستەر/دکتۆرا</strong><small>شیکاریی قووڵ</small>
             </button>
           </div>
+        </fieldset>
+
+        <div class="creation-slide-count">
+          <div><label for="slide-count-range" class="creation-label">٣. ژمارەی سلایدەکان</label><span>{{ slideCount }} سلاید</span></div>
+          <input id="slide-count-range" type="range" min="3" max="15"
+            [(ngModel)]="slideCount" (ngModelChange)="slideCountChange.emit($event)" />
+          <div class="creation-range-labels"><span>٣</span><span>١٥</span></div>
         </div>
 
-        <!-- Slide Count -->
-        <div class="flex flex-col gap-1.5">
-          <div class="flex items-center justify-between text-xs text-slate-300">
-            <label for="slide-count-range" class="font-semibold">ژمارەی سلایدەکان</label>
-            <span class="font-mono tabular-nums text-indigo-300 font-bold">{{ slideCount }}</span>
-          </div>
-          <input
-            id="slide-count-range"
-            type="range"
-            min="3"
-            max="15"
-            [(ngModel)]="slideCount"
-            (ngModelChange)="slideCountChange.emit($event)"
-            class="w-full accent-indigo-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer" />
-        </div>
-
-        <!-- Primary Gemini Generate Button -->
-        <button
-          type="button"
-          (click)="onGenerate()"
-          [disabled]="isLoading || !topic.trim()"
-          class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed">
-          <mat-icon class="text-base" [class.animate-spin]="isLoading">{{ isLoading ? 'sync' : 'auto_awesome' }}</mat-icon>
-          <span>{{ isLoading ? 'دروستکردن بە Gemini...' : 'دروستکردن بە Gemini' }}</span>
+        <button type="button" (click)="onGenerate()" [disabled]="isLoading || !topic.trim()"
+          class="creation-generate-button">
+          @if (isLoading) { <mat-icon class="spin-icon">sync</mat-icon><span>خەریکی دروستکردنە...</span> }
+          @else { <mat-icon>auto_awesome</mat-icon><span>دروستکردن بە Gemini</span> }
         </button>
 
-        <!-- Quiet Inline Quota Note -->
-        <div class="flex items-center justify-between text-[11px] text-slate-500">
-          @if (isPremiumUser) {
-            <span>بەکارهێنانی بێسنوور (Pro)</span>
+        <div class="creation-quota-card">
+          <div class="creation-quota-heading">
+            <span>{{ isPremiumUser ? 'پلانی Pro' : 'بەکارهێنانی ئەمڕۆ' }}</span>
+            @if (!isPremiumUser) { <strong>{{ dailyGenerationsCount }} / {{ dailyLimit }}</strong> }
+            @else { <strong>Pro</strong> }
+          </div>
+          @if (!isPremiumUser) {
+            <div class="creation-quota-track" role="progressbar" [attr.aria-valuenow]="dailyGenerationsCount"
+              [attr.aria-valuemin]="0" [attr.aria-valuemax]="dailyLimit">
+              <span [style.width.%]="getQuotaPercentage()"></span>
+            </div>
+            <button type="button" (click)="openUpgradeModal.emit()" class="creation-quota-link">زانیاریی زیاتر لەسەر هەژمار</button>
           } @else {
-            <span>ئەمڕۆ: {{ dailyGenerationsCount }} لە {{ dailyLimit }}</span>
-            <button type="button" (click)="openUpgradeModal.emit()" class="text-indigo-400 hover:text-indigo-300 cursor-pointer font-medium">
-              زانیاریی هەژمار
-            </button>
+            <p>بەکارهێنانی پلانی Pro چالاکە.</p>
           }
         </div>
       </section>
 
-      <!-- Collapsible Quick Samples -->
-      <details class="border-t border-slate-800/80 pt-4 group">
-        <summary class="text-xs font-semibold text-slate-300 hover:text-white cursor-pointer flex items-center justify-between list-none">
-          <span>نموونەی ئامادە</span>
-          <mat-icon class="text-base text-slate-500 transition-transform group-open:rotate-180">expand_more</mat-icon>
-        </summary>
-        <div class="flex flex-col gap-1.5 mt-3">
+      <details class="creation-accordion">
+        <summary><span><mat-icon>lightbulb</mat-icon> نموونەی ئامادە</span><mat-icon class="accordion-chevron">expand_more</mat-icon></summary>
+        <div class="creation-sample-list">
           @for (sample of sampleTopics; track sample.topic) {
-            <button
-              type="button"
-              (click)="onSelectSample(sample)"
-              class="text-start px-3 py-2 rounded-lg hover:bg-slate-900 text-xs transition-colors flex items-center justify-between gap-2 cursor-pointer border border-transparent hover:border-slate-800">
-              <span class="font-medium text-slate-200 truncate">{{ sample.labelName }}</span>
-              <span class="text-[11px] text-slate-500 shrink-0">{{ sample.slideCount }} سلاید</span>
+            <button type="button" (click)="onSelectSample(sample)">
+              <span>{{ sample.labelName }}</span><small>{{ sample.slideCount }} سلاید</small>
             </button>
           }
         </div>
       </details>
 
-      <!-- Collapsible History -->
       @if (history.length > 0) {
-        <details class="border-t border-slate-800/80 pt-4 group" open>
-          <summary class="text-xs font-semibold text-slate-300 hover:text-white cursor-pointer flex items-center justify-between list-none">
-            <span>پڕۆژەکانی پێشوو ({{ history.length }})</span>
-            <mat-icon class="text-base text-slate-500 transition-transform group-open:rotate-180">expand_more</mat-icon>
-          </summary>
-          <div class="flex flex-col gap-1 mt-3 max-h-56 overflow-y-auto">
+        <details class="creation-accordion">
+          <summary><span><mat-icon>history</mat-icon> پڕۆژەکانی پێشوو <small>{{ history.length }}</small></span><mat-icon class="accordion-chevron">expand_more</mat-icon></summary>
+          <div class="creation-history-list">
             @for (item of history; track item.id) {
-              <div
-                role="button"
-                tabindex="0"
-                (click)="onLoadHistory(item)"
-                (keydown.enter)="onLoadHistory(item)"
-                (keydown.space)="$event.preventDefault(); onLoadHistory(item)"
-                [class]="currentPresentation?.id === item.id ? 'bg-slate-900 text-white border-slate-700' : 'text-slate-300 hover:bg-slate-900/60 border-transparent'"
-                class="w-full text-start px-2.5 py-2 rounded-lg border cursor-pointer transition-colors flex items-center justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                  <h4 class="text-xs font-medium truncate">{{ item.title }}</h4>
-                  <p class="text-[10px] text-slate-500 mt-0.5">
-                    {{ getKurdishLevelName(item.academicLevel) }} · {{ item.slides.length || 0 }} سلاید
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  (click)="onDeleteHistory(item.id, $event)"
-                  title="سڕینەوە"
-                  aria-label="سڕینەوە"
-                  class="text-slate-500 hover:text-rose-400 p-1 rounded hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer">
-                  <mat-icon class="text-sm">delete_outline</mat-icon>
+              <div class="creation-history-item" [class.is-current]="currentPresentation?.id === item.id">
+                <button type="button" class="creation-history-open" (click)="onLoadHistory(item)">
+                  <strong>{{ item.title }}</strong>
+                  <small>{{ getKurdishLevelName(item.academicLevel) }} · {{ item.slides.length || 0 }} سلاید</small>
                 </button>
+                <button type="button" (click)="onDeleteHistory(item.id, $event)" aria-label="سڕینەوەی پڕۆژە"
+                  class="creation-history-delete"><mat-icon>delete_outline</mat-icon></button>
               </div>
             }
           </div>
         </details>
       }
-
-    </div>
-  `,
+    </div>`,
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class SidebarControlsComponent implements OnInit {

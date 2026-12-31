@@ -105,11 +105,11 @@
         },
         "speakerNotes": {
           "type": "string",
-          "maxLength": 5000
+          "maxLength": 12000
         },
         "visualSuggestion": {
           "type": "string",
-          "maxLength": 500
+          "maxLength": 1000
         },
         "imageUrl": {
           "type": "string",
@@ -173,7 +173,8 @@
           "maxLength": 64
         },
         "slides": {
-          "type": "array"
+          "type": "array",
+          "maxItems": 60
         },
         "executiveSummary": {
           "type": "string",

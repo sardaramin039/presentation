@@ -17,6 +17,7 @@ import {
 import { Slide } from '../../models/presentation.model';
 import { AcademicProject } from '../../models/project-workspace.model';
 import { getSafeAuth } from './firebase-auth-client';
+import { normalizePresentationSlidesForCloud } from '../../utils/cloud-persistence-limits.util';
 import firebaseConfig from '../../../../../firebase-applet-config.json';
 
 export enum OperationType {
@@ -158,9 +159,7 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
   if (!presentation || !isSafeDocumentId(presentation.id)) {
     throw new Error('FIRESTORE_INVALID_PRESENTATION_ID');
   }
-  if (!Array.isArray(presentation.slides) || presentation.slides.length > 30) {
-    throw new Error('FIRESTORE_INVALID_PRESENTATION');
-  }
+  const slides = normalizePresentationSlidesForCloud(presentation.slides);
 
   try {
     const docRef = doc(firestore, 'users', userId, 'presentations', presentation.id);
@@ -179,7 +178,7 @@ export async function savePresentationToCloud(userId: string, presentation: Fire
         : 'bachelor',
       createdAt: String(presentation.createdAt || new Date().toISOString()).slice(0, 64),
       updatedAt: String(presentation.updatedAt || new Date().toISOString()).slice(0, 64),
-      slides: presentation.slides.slice(0, 30),
+      slides,
       executiveSummary: String(presentation.executiveSummary ?? '').slice(0, 10000),
       slideTheme: presentation.slideTheme && ['cosmic', 'sand', 'emerald', 'charcoal'].includes(presentation.slideTheme)
         ? presentation.slideTheme

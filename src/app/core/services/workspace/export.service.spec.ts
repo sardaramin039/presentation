@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ExportService } from './export.service';
+import { Presentation } from '../../models/presentation.model';
 import { EditablePptxObjectModelService } from './editable-pptx-object-model.service';
 import { PdfExportService } from './pdf-export.service';
 import { PptxExportFidelityService } from './pptx-export-fidelity.service';
@@ -41,7 +42,7 @@ describe('ExportService', () => {
 
     await service.exportToPptx(dummyPresentation);
 
-    expect(mockPptxModelService.buildEditableModel).toHaveBeenCalledWith(dummyPresentation, {
+    expect(mockPptxModelService.buildEditableModel).toHaveBeenCalledWith(expect.objectContaining({ id: 'p1', title: 'Academic Seminar', slides: [] }), {
       exportTheme: 'professional', summary: '', getKurdishLevelName: undefined, userId: null
     });
     expect(mockFidelityService.validateAndRepair).toHaveBeenCalled();
@@ -55,7 +56,7 @@ describe('ExportService', () => {
 
     await service.exportToPdf(dummyPresentation);
 
-    expect(mockPptxModelService.buildEditableModel).toHaveBeenCalledWith(dummyPresentation, {
+    expect(mockPptxModelService.buildEditableModel).toHaveBeenCalledWith(expect.objectContaining({ id: 'p2', title: 'Kurdish Research PDF', slides: [] }), {
       exportTheme: 'professional', summary: '', getKurdishLevelName: undefined, userId: null
     });
     expect(mockFidelityService.validateAndRepair).toHaveBeenCalled();
@@ -64,6 +65,74 @@ describe('ExportService', () => {
       'Kurdish Research PDF'
     );
     expect(service.isExporting()).toBe(false);
+  });
+
+  it('waits for a delayed embedded image before finishing PDF slide rendering', async () => {
+    vi.useFakeTimers();
+
+    class DelayedImage {
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+
+      set src(_value: string) {
+        setTimeout(() => this.onload?.(), 750);
+      }
+    }
+
+    vi.stubGlobal('Image', DelayedImage);
+
+    try {
+      const pdfService = new PdfExportService();
+      const drawImage = vi.fn();
+      const context = { drawImage } as unknown as CanvasRenderingContext2D;
+      const drawBase64Image = (pdfService as unknown as {
+        drawBase64Image: (
+          context: CanvasRenderingContext2D,
+          data: string,
+          x: number,
+          y: number,
+          width: number,
+          height: number
+        ) => Promise<void>
+      }).drawBase64Image.bind(pdfService);
+
+      let settled = false;
+      const pending = drawBase64Image(context, 'data:image/png;base64,dGVzdA==', 0, 0, 100, 100)
+        .then(() => { settled = true; });
+
+      await vi.advanceTimersByTimeAsync(500);
+      expect(settled).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(250);
+      await pending;
+      expect(drawImage).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('creates a DOCX presenter script export from the active slide notes', () => {
+    const presentation: Presentation = {
+      id: 'speaker-docx',
+      title: 'Academic Seminar',
+      topic: 'Academic presenter script export',
+      academicLevel: 'postgrad',
+      createdAt: '2026-12-30T00:00:00.000Z',
+      slides: [{
+        slideNumber: 1,
+        title: 'Research background',
+        points: ['First point', 'Second point'],
+        speakerNotes: 'A complete presenter script for the first slide.',
+        visualSuggestion: ''
+      }]
+    };
+
+    const bytes = service.exportSpeakerNotesToDocx(presentation);
+
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+    expect(bytes.length).toBeGreaterThan(300);
   });
 
   it('should enforce single-lock isExporting() and prevent duplicate concurrent PPTX or PDF downloads', async () => {

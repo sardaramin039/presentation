@@ -1,195 +1,200 @@
-<div class="min-h-screen w-full bg-slate-950 text-slate-100 font-sans flex flex-col">
-  <!-- Clean Top Bar -->
-  <header class="sticky top-0 z-20 bg-slate-950/95 backdrop-blur-md border-b border-slate-800/80 px-4 sm:px-8 h-16 flex items-center justify-between gap-4">
-    <div class="flex items-center gap-3 min-w-0">
-      <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
-        <mat-icon class="text-white text-lg">slideshow</mat-icon>
-      </div>
-      <h1 class="text-base font-bold text-white truncate">ئاسۆ ستۆدیۆ</h1>
-    </div>
+<div class="dashboard-shell" dir="rtl">
+  <header class="dashboard-header">
+    <a class="dashboard-brand" href="/" aria-label="ئاسۆ ستۆدیۆ">
+      <span class="dashboard-brand-mark"><mat-icon>auto_awesome</mat-icon></span>
+      <span class="dashboard-brand-copy">
+        <strong>ئاسۆ ستۆدیۆ</strong>
+        <small>ستۆدیۆی دروستکردنی پێشکەشکردن</small>
+      </span>
+    </a>
 
-    <div class="flex items-center gap-1 p-1 bg-slate-900 rounded-lg border border-slate-800">
+    <nav class="dashboard-nav" aria-label="بەشەکانی ستۆدیۆ">
       @for (item of navItems; track item.id) {
-        <button
-          type="button"
-          (click)="activeTab.set(item.id)"
-          [class]="activeTab() === item.id ? 'bg-slate-800 text-white' : 'text-slate-400 hover:text-slate-200'"
-          class="px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
-          <mat-icon class="text-sm">{{ item.icon }}</mat-icon>
+        <button type="button" (click)="activeTab.set(item.id)"
+          class="dashboard-tab" [class.is-active]="activeTab() === item.id">
+          <mat-icon>{{ item.icon }}</mat-icon>
           <span>{{ item.label }}</span>
         </button>
       }
-    </div>
+    </nav>
 
-    <button
-      type="button"
-      (click)="launchStudio()"
-      class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0">
-      <mat-icon class="text-sm">arrow_back</mat-icon>
-      <span>گەڕانەوە بۆ ستۆدیۆ</span>
+    <button type="button" (click)="launchStudio()" class="dashboard-primary-action">
+      <mat-icon>add</mat-icon>
+      <span>پڕۆژەی نوێ</span>
     </button>
   </header>
 
-  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-8 py-8 space-y-6">
+  <main class="dashboard-main">
     @if (referenceFeedback()) {
-      <div class="px-4 py-2.5 rounded-lg bg-emerald-950/70 border border-emerald-700/50 text-emerald-200 text-xs font-medium flex items-center justify-between">
+      <div class="dashboard-feedback" role="status" aria-live="polite">
+        <mat-icon>check_circle</mat-icon>
         <span>{{ referenceFeedback() }}</span>
-        <button type="button" (click)="referenceFeedback.set('')" class="text-emerald-300 hover:text-white cursor-pointer">
-          <mat-icon class="text-sm">close</mat-icon>
+        <button type="button" (click)="referenceFeedback.set('')" aria-label="داخستن">
+          <mat-icon>close</mat-icon>
         </button>
       </div>
     }
 
-    <!-- Simple Search Filter -->
-    <div class="flex items-center gap-3">
-      <div class="relative flex-1 max-w-md">
-        <mat-icon class="text-base text-slate-500 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none">search</mat-icon>
-        <input
-          type="search"
-          [value]="searchQuery()"
-          (input)="searchQuery.set($any($event.target).value)"
-          [placeholder]="activeTab() === 'presentations' ? 'گەڕان لە پڕۆژەکانم...' : 'گەڕان لە سەرچاوەکانم...'"
-          class="w-full bg-slate-900 border border-slate-800 focus:border-indigo-500 rounded-lg ps-9 pe-3 py-2 text-sm text-slate-100 placeholder:text-slate-500 outline-none" />
-      </div>
-    </div>
-
-    <!-- Tab 1: Saved Presentations -->
-    @if (activeTab() === 'presentations') {
-      <section class="space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-800/80 pb-3">
-          <h2 class="text-lg font-bold text-white">پڕۆژە هەڵگیراوەکان</h2>
-          <button
-            type="button"
-            (click)="launchStudio()"
-            class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 flex items-center gap-1 cursor-pointer">
-            <mat-icon class="text-sm">add</mat-icon>
-            <span>دروستکردنی نوێ</span>
+    <section class="dashboard-hero">
+      <div class="dashboard-hero-copy">
+        <span class="dashboard-eyebrow"><span></span> بیرۆکەکەت، پێشکەشکردنێکی ئامادە</span>
+        <h1>بە سادەیی دەست پێ بکە، بە کوالێتی پێشکەش بکە.</h1>
+        <p>بابەتەکەت بنووسە و ئاستی ئەکادیمی دیاری بکە. ئاسۆ یارمەتیت دەدات پێشکەشکردنێکی ڕێکخراو، خوێندنەوەی ئاسان و ئامادەی دەستکاری دروست بکەیت.</p>
+        <div class="dashboard-hero-actions">
+          <button type="button" (click)="launchStudio()" class="dashboard-hero-button">
+            <mat-icon>add_circle</mat-icon>
+            <span>دروستکردنی پێشکەشکردنی نوێ</span>
           </button>
+          <span class="dashboard-hero-note"><mat-icon>devices</mat-icon> گونجاو بۆ مۆبایل و کۆمپیوتەر</span>
         </div>
+      </div>
+      <div class="dashboard-hero-visual" aria-hidden="true">
+        <div class="hero-orbit hero-orbit-one"></div>
+        <div class="hero-orbit hero-orbit-two"></div>
+        <div class="hero-slide hero-slide-back"><span></span><i></i><i></i><i></i></div>
+        <div class="hero-slide hero-slide-front">
+          <span class="hero-slide-label">PRESENTATION</span>
+          <strong>بیرۆکەیەک<br>بۆ داهێنان</strong>
+          <small>زانست، ڕێکخستن، کاریگەری</small>
+          <div class="hero-slide-bars"><i></i><i></i><i></i></div>
+        </div>
+        <span class="hero-spark hero-spark-one">✦</span>
+        <span class="hero-spark hero-spark-two">✧</span>
+      </div>
+    </section>
 
+    <section class="dashboard-stats" aria-label="پوختەی پڕۆژەکان">
+      <article class="dashboard-stat-card">
+        <span class="dashboard-stat-icon stat-indigo"><mat-icon>slideshow</mat-icon></span>
+        <div><strong>{{ savedPresentations().length }}</strong><span>پێشکەشکردنی هەڵگیراو</span></div>
+      </article>
+      <article class="dashboard-stat-card">
+        <span class="dashboard-stat-icon stat-teal"><mat-icon>menu_book</mat-icon></span>
+        <div><strong>{{ localArticles().length }}</strong><span>سەرچاوەی پڕۆژەی چالاک</span></div>
+      </article>
+      <article class="dashboard-stat-card dashboard-stat-hint">
+        <span class="dashboard-stat-icon stat-amber"><mat-icon>verified_user</mat-icon></span>
+        <div><strong>بەڵگەدار</strong><span>بە ئاگاداری لە دۆخی سەرچاوەکانت کار بکە</span></div>
+      </article>
+    </section>
+
+    <section class="dashboard-content">
+      <div class="dashboard-content-heading">
+        <div>
+          <span class="dashboard-section-kicker">کتێبخانەی کارەکانت</span>
+          <h2>{{ activeTab() === 'presentations' ? 'پڕۆژەکانت' : 'سەرچاوەکانت' }}</h2>
+          <p>{{ activeTab() === 'presentations' ? 'کارە هەڵگیراوەکانت لێرە دەدۆزیتەوە و بەردەوامیان پێ دەدەیت.' : 'سەرچاوەی پڕۆژەی چالاک هەڵبژێرە و ئاماژەی ئەکادیمی دروست بکە.' }}</p>
+        </div>
+        <label class="dashboard-search">
+          <mat-icon>search</mat-icon>
+          <input type="search"
+            [value]="searchQuery()"
+            (input)="searchQuery.set($any($event.target).value)"
+            [placeholder]="activeTab() === 'presentations' ? 'گەڕان بە ناو یان بابەت...' : 'گەڕان بە ناو، نووسەر یان DOI...'"
+            aria-label="گەڕان" />
+          @if (searchQuery()) {
+            <button type="button" (click)="searchQuery.set('')" aria-label="پاککردنەوەی گەڕان"><mat-icon>close</mat-icon></button>
+          }
+        </label>
+      </div>
+
+      @if (activeTab() === 'presentations') {
         @if (filteredPresentations().length > 0) {
-          <div class="divide-y divide-slate-800/80 border border-slate-800/80 rounded-xl overflow-hidden bg-slate-900/40">
+          <div class="dashboard-project-grid">
             @for (pres of filteredPresentations(); track pres.id) {
-              <div
-                role="button"
-                tabindex="0"
-                (click)="openPresentation(pres)"
-                (keydown.enter)="openPresentation(pres)"
-                (keydown.space)="$event.preventDefault(); openPresentation(pres)"
-                class="flex items-center justify-between gap-4 px-5 py-4 hover:bg-slate-900 transition-colors cursor-pointer">
-                <div class="min-w-0 flex-1 space-y-1">
-                  <h3 class="text-sm font-bold text-white truncate">{{ pres.title }}</h3>
-                  <p class="text-xs text-slate-400">
-                    {{ getLevelLabel(pres.academicLevel) }}
-                    <span aria-hidden="true"> · </span>
-                    {{ pres.slides.length || 0 }} سلاید
-                  </p>
+              <article class="dashboard-project-card" (click)="openPresentation(pres)"
+                (keydown.enter)="openPresentation(pres)" tabindex="0" role="button"
+                [attr.aria-label]="'کردنەوەی ' + pres.title">
+                <div class="project-card-topline">
+                  <span class="project-card-icon"><mat-icon>slideshow</mat-icon></span>
+                  <button type="button" class="project-delete-button"
+                    (click)="deletePresentation(pres.id, $event)" title="سڕینەوە" aria-label="سڕینەوەی پڕۆژە">
+                    <mat-icon>delete_outline</mat-icon>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  (click)="deletePresentation(pres.id, $event)"
-                  class="p-2 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-                  title="سڕینەوە"
-                  aria-label="سڕینەوە">
-                  <mat-icon class="text-base">delete_outline</mat-icon>
-                </button>
-              </div>
+                <h3>{{ pres.title }}</h3>
+                <p class="project-card-topic">{{ pres.topic }}</p>
+                <div class="project-card-meta">
+                  <span><mat-icon>school</mat-icon>{{ getLevelLabel(pres.academicLevel) }}</span>
+                  <span><mat-icon>view_carousel</mat-icon>{{ pres.slides.length || 0 }} سلاید</span>
+                </div>
+                <div class="project-card-open">بەردەوام بە <mat-icon>arrow_back</mat-icon></div>
+              </article>
             }
           </div>
         } @else {
-          <div class="py-16 text-center space-y-3 border border-dashed border-slate-800 rounded-xl">
-            <mat-icon class="text-4xl text-slate-600">slideshow</mat-icon>
-            <p class="text-sm text-slate-400">هێشتا هیچ پڕۆژەیەک هەڵنەگیراوە.</p>
-            <button
-              type="button"
-              (click)="launchStudio()"
-              class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
-              دەستپێکردن لە ستۆدیۆ
-            </button>
+          <div class="dashboard-empty-state">
+            <span class="dashboard-empty-icon"><mat-icon>{{ searchQuery() ? 'search_off' : 'auto_awesome' }}</mat-icon></span>
+            <h3>{{ searchQuery() ? 'هیچ ئەنجامێک نەدۆزرایەوە' : 'هێشتا پڕۆژەیەکت نییە' }}</h3>
+            <p>{{ searchQuery() ? 'وشەیەکی تری گەڕان تاقی بکەرەوە.' : 'یەکەم بیرۆکەت بکە بە پێشکەشکردنێکی ڕێکخراو.' }}</p>
+            @if (!searchQuery()) {
+              <button type="button" (click)="launchStudio()" class="dashboard-hero-button">
+                <mat-icon>add</mat-icon><span>دروستکردنی یەکەم پڕۆژە</span>
+              </button>
+            }
           </div>
         }
-      </section>
-    }
+      }
 
-    <!-- Tab 2: Local Saved Sources & Citation Formatter -->
-    @if (activeTab() === 'sources') {
-      <section class="space-y-6">
-        <div class="border-b border-slate-800/80 pb-3">
-          <h2 class="text-lg font-bold text-white">سەرچاوە تۆمارکراوەکان و فۆرماتی ئاماژە</h2>
-          <p class="text-xs text-slate-400 mt-1">سەرچاوەکانت لە ناو ستۆدیۆ (بەشی سەرچاوە) زیاد بکە و لێرە بە ستانداردی APA7، IEEE، MLA9، Chicago یان Harvard کۆپیان بکە.</p>
-        </div>
-
+      @if (activeTab() === 'sources') {
         @if (localArticles().length > 0) {
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="divide-y divide-slate-800/80 border border-slate-800/80 rounded-xl overflow-hidden bg-slate-900/40">
+          <div class="dashboard-source-layout">
+            <div class="dashboard-source-list">
               @for (article of localArticles(); track article.id) {
-                <button
-                  type="button"
-                  (click)="selectedArticle.set(article)"
-                  [class]="citationTargetArticle()?.id === article.id ? 'bg-slate-800/80' : 'hover:bg-slate-900'"
-                  class="w-full text-start px-4 py-3.5 transition-colors cursor-pointer space-y-1">
-                  <div class="text-sm font-semibold text-white line-clamp-1">{{ article.title }}</div>
-                  <div class="text-xs text-slate-400 truncate">
-                    {{ article.author }}
-                    @if (article.year) {
-                      <span aria-hidden="true"> · </span>
-                      <span>{{ article.year }}</span>
-                    }
-                  </div>
+                <button type="button" (click)="selectedArticle.set(article)"
+                  [class.is-selected]="citationTargetArticle()?.id === article.id"
+                  class="dashboard-source-item">
+                  <span class="source-item-icon"><mat-icon>article</mat-icon></span>
+                  <span class="source-item-copy">
+                    <strong>{{ article.title }}</strong>
+                    <small>{{ article.author }} @if (article.year) { · {{ article.year }} }</small>
+                  </span>
+                  <mat-icon class="source-item-chevron">chevron_left</mat-icon>
                 </button>
               }
             </div>
 
             @if (citationTargetArticle(); as target) {
-              <div class="space-y-4">
-                <div class="flex flex-wrap gap-1.5">
+              <div class="dashboard-citation-card">
+                <div class="citation-card-heading">
+                  <span class="citation-card-icon"><mat-icon>format_quote</mat-icon></span>
+                  <div><strong>فۆرماتی ئاماژە</strong><small>شێوازی ستانداردی سەرچاوە</small></div>
+                </div>
+                <div class="citation-style-picker">
                   @for (st of citationStyles; track st) {
-                    <button
-                      type="button"
-                      (click)="citationStyle.set(st)"
-                      [class]="citationStyle() === st ? 'bg-indigo-600 text-white' : 'bg-slate-900 text-slate-300 border border-slate-800 hover:bg-slate-800'"
-                      class="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer">
-                      {{ st }}
-                    </button>
+                    <button type="button" (click)="citationStyle.set(st)"
+                      [class.is-active]="citationStyle() === st">{{ st }}</button>
                   }
                 </div>
-
-                <div dir="ltr" class="p-4 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-200 leading-relaxed font-mono select-all text-left">
-                  {{ formattedCitation() }}
-                </div>
-
-                <div class="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    (click)="copyCitation()"
-                    class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
-                    <mat-icon class="text-sm">{{ copiedCitation() ? 'check' : 'content_copy' }}</mat-icon>
+                <div dir="ltr" class="dashboard-citation-output">{{ formattedCitation() }}</div>
+                <div class="citation-card-actions">
+                  <button type="button" (click)="copyCitation()" class="citation-copy-button">
+                    <mat-icon>{{ copiedCitation() ? 'check' : 'content_copy' }}</mat-icon>
                     <span>{{ copiedCitation() ? 'کۆپیکرا' : 'کۆپیکردن' }}</span>
                   </button>
-                  <button
-                    type="button"
-                    (click)="insertReferenceToPresentation(target)"
-                    class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer">
-                    <mat-icon class="text-sm">playlist_add</mat-icon>
-                    <span>زیادکردن بۆ سلایدەکان</span>
+                  <button type="button" (click)="insertReferenceToPresentation(target)" class="citation-insert-button">
+                    <mat-icon>playlist_add</mat-icon><span>زیادکردن بۆ پێشکەشکردنی چالاک</span>
                   </button>
                 </div>
               </div>
             }
           </div>
         } @else {
-          <div class="py-16 text-center space-y-3 border border-dashed border-slate-800 rounded-xl">
-            <mat-icon class="text-4xl text-slate-600">menu_book</mat-icon>
-            <p class="text-sm text-slate-400">هیچ سەرچاوەیەک تۆمار نەکراوە.</p>
-            <button
-              type="button"
-              (click)="launchStudio()"
-              class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer">
-              زیادکردنی سەرچاوە لە ستۆدیۆ
+          <div class="dashboard-empty-state">
+            <span class="dashboard-empty-icon"><mat-icon>menu_book</mat-icon></span>
+            <h3>{{ searchQuery() ? 'هیچ سەرچاوەیەک نەدۆزرایەوە' : 'سەرچاوەیەکت تۆمار نەکردووە' }}</h3>
+            <p>سەرچاوەکان لە بەشی توێژینەوەی ستۆدیۆ زیاد بکە، پاشان لێرە فۆرماتیان بۆ ئامادە بکە.</p>
+            <button type="button" (click)="launchStudio()" class="dashboard-hero-button">
+              <mat-icon>library_add</mat-icon><span>چوون بۆ ستۆدیۆ</span>
             </button>
           </div>
         }
-      </section>
-    }
+      }
+    </section>
+
+    <footer class="dashboard-footer">
+      <span>ئاسۆ ستۆدیۆ</span>
+      <span>بیرۆکەکانت ڕێکبخە، بە متمانە پێشکەشیان بکە.</span>
+    </footer>
   </main>
 </div>

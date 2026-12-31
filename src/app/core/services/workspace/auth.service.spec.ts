@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Injector, PLATFORM_ID, runInInjectionContext } from '@angular/core';
 import { AuthService } from './auth.service';
 import { User } from 'firebase/auth';
@@ -44,6 +44,9 @@ describe('AuthService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    // Keep auth unit tests isolated from the real network. Browser auth callbacks
+    // refresh the quota snapshot, but this suite intentionally has no API server.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 503 }));
     registeredAuthSuccessCb = null;
     registeredAuthFailureCb = null;
 
@@ -65,6 +68,16 @@ describe('AuthService', () => {
     expect(service).toBeDefined();
     expect(service.currentUser()).toBeNull();
     expect(service.isAuthenticated()).toBe(false);
+  });
+
+  it('does not warn when an anonymous quota snapshot is unavailable', async () => {
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const service = runInInjectionContext(browserInjector, () => new AuthService());
+
+    await service.refreshQuotaFromServer();
+
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('should handle SSR mode safely without hanging', () => {
@@ -145,5 +158,9 @@ describe('AuthService', () => {
       dailyLimit: 5,
       isPremiumUser: false
     });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
   });
 });

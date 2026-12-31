@@ -15,6 +15,18 @@ const app = express();
 // Do not trust client-supplied X-Forwarded-For values for quota identity.
 // If deployment requires proxy awareness, configure an explicit trusted proxy range.
 app.set('trust proxy', false);
+
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  // Apply safe framing/object/base-URI restrictions without breaking the
+  // external Firebase/Google OAuth popup and API connections.
+  res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'");
+  next();
+});
 function resolveSsrAllowedHosts(): string[] {
   const allowedHosts = new Set(
     (process.env['NG_ALLOWED_HOSTS'] || '')
@@ -66,9 +78,21 @@ app.use('/api', verifyServerAuth, promptGuardMiddleware, aiRouter);
 // ٢. خزمەتکردنی فایلە جێگیرەکان (Static Assets)
 app.use(
   express.static(browserDistFolder, {
-    maxAge: '1y',
+    // Stable public filenames must not be cached for a year or users can keep
+    // seeing stale assets after a release. Content-hashed build assets are immutable.
+    maxAge: '1h',
     index: false,
     redirect: false,
+    setHeaders: (res, filePath) => {
+      const fileName = filePath.split(/[\\/]/).pop() || '';
+      const isContentHashed = /[-.][A-Za-z0-9_-]{8,}\./.test(fileName);
+      res.setHeader(
+        'Cache-Control',
+        isContentHashed
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=3600'
+      );
+    }
   })
 );
 
