@@ -8,6 +8,8 @@ updates:
       time: "09:00"
       timezone: "Asia/Baghdad"
     open-pull-requests-limit: 5
+    labels:
+      - "dependencies"
     groups:
       minor-and-patch:
         update-types:
@@ -21,3 +23,5 @@ updates:
       time: "09:00"
       timezone: "Asia/Baghdad"
     open-pull-requests-limit: 3
+    labels:
+      - "dependencies"
