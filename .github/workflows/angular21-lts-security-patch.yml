@@ -57,7 +57,7 @@ jobs:
           }
           writeFileSync(path, JSON.stringify(pkg, null, 2) + '\n');
           NODE
-          rm -rf node_modules
+          rm -rf node_modules package-lock.json
           npx --yes npm@11.21.3 install --package-lock-only --ignore-scripts --no-audit --no-fund
           git status --short
 
