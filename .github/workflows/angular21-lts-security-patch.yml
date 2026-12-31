@@ -89,6 +89,20 @@ jobs:
           }
           NODE
 
+      - name: Apply remaining semver-compatible dependency fixes
+        run: |
+          rm -rf node_modules
+          set +e
+          npx --yes npm@11.21.3 audit fix --package-lock-only --no-fund
+          fix_status=$?
+          set -e
+          echo "additional_npm_audit_fix_exit_code=$fix_status" >> "$GITHUB_STEP_SUMMARY"
+          git diff --exit-code -- package.json
+          git status --short
+
+      - name: Reinstall after transitive dependency fixes
+        run: npm ci --no-audit --no-fund
+
       - name: Run ESLint
         run: npm run lint
 
