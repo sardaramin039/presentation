@@ -9,11 +9,12 @@ import { AutosaveService } from '../../core/services/workspace/autosave.service'
 import { AuthService } from '../../core/services/workspace/auth.service';
 import { Slide, SlideLayoutType, SlideTheme, SlideVisualData } from '../../core/models/presentation.model';
 import { computeSlideReadiness, isSafeMediaUrl } from '../../core/utils/presentation-extras.util';
+import { SlideEnhancedVisualComponent } from '../slide-enhanced-visual/slide-enhanced-visual.component';
 
 @Component({
   selector: 'app-slide-canvas',
   standalone: true,
-  imports: [CommonModule, MatIconModule],
+  imports: [CommonModule, MatIconModule, SlideEnhancedVisualComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './slide-canvas.component.html',
   styleUrl: './slide-canvas.component.css'
