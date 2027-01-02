@@ -3,6 +3,7 @@ import { EditablePptxObjectModelService } from './editable-pptx-object-model.ser
 import { AuthService } from './auth.service';
 import { PdfExportService } from './pdf-export.service';
 import { PptxExportFidelityService } from './pptx-export-fidelity.service';
+import { SlideSnapshotService } from '../slide-snapshot.service';
 import {
   AudienceQaBundle,
   ExportTheme,
@@ -67,12 +68,14 @@ export class ExportService {
   private readonly fidelityService = inject(PptxExportFidelityService);
   private readonly pdfExportService = inject(PdfExportService);
   private readonly authService = inject(AuthService);
+  private readonly slideSnapshots = inject(SlideSnapshotService);
 
   private get currentUserId(): string | null {
     return this.authService.currentUser()?.uid ?? null;
   }
 
   readonly isExporting = signal<boolean>(false);
+  readonly lastExportWarning = signal<string>('');
 
   /**
    * هەناردەکردنی سیمینار بۆ فایلی PowerPoint (.pptx)
@@ -86,14 +89,29 @@ export class ExportService {
   ): Promise<void> {
     if (this.isExporting()) return;
     this.isExporting.set(true);
+    this.lastExportWarning.set('');
     try {
+      // Raster only the advanced visual canvas; native text and speaker notes
+      // remain untouched. A browser/CORS failure never blocks the editable PPTX.
+      let visualSnapshots: Record<number, string> | undefined;
+      try {
+        const snapshotResult = await this.slideSnapshots.captureAdvancedVisuals();
+        visualSnapshots = Object.fromEntries(snapshotResult.images);
+        if (snapshotResult.warnings.length) {
+          this.lastExportWarning.set(snapshotResult.warnings.map(item => item.message).join(' '));
+        }
+      } catch {
+        this.lastExportWarning.set('هەندێک دیمەنی پێشکەوتوو وێنە نەکرا؛ دەقی دەستکاریکراو و سەرچاوەکان هەروا هەناردە کران.');
+      }
+
       // ١. دروستکردنی مۆدێلی شیاوی دەستکاریکردن بۆ سلایدەکان
       const presentationForExport = await embedLicensedImagesForExport(presentation);
       const pptxObjectModel = this.pptxModelService.buildEditableModel(presentationForExport, {
         exportTheme,
         summary,
         getKurdishLevelName,
-        userId: this.currentUserId
+        userId: this.currentUserId,
+        visualSnapshots
       });
 
       // ٢. پشکنینی کوالێتی و ڕێکخستنی فۆنت و ڕەنگەکان (Fidelity Check)
