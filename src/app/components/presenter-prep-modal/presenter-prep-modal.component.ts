@@ -23,13 +23,14 @@ import {
 } from '../../core/models/presentation.model';
 import { PresentationService } from '../../core/services/presentation/presentation.service';
 import { ExportService } from '../../core/services/workspace/export.service';
+import { SpeakerNotesVoiceComponent } from '../speaker-notes-voice/speaker-notes-voice.component';
 
-export type PrepModalTab = 'timing' | 'qa';
+export type PrepModalTab = 'timing' | 'qa' | 'voice';
 
 @Component({
   selector: 'app-presenter-prep-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, MatIconModule],
+  imports: [CommonModule, FormsModule, MatIconModule, SpeakerNotesVoiceComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (isOpen && presentation) {
@@ -89,6 +90,14 @@ export type PrepModalTab = 'timing' | 'qa';
                 class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
                 <mat-icon class="text-sm">quiz</mat-icon>
                 <span>پرسیارە قورسەکان و وەڵامی زانستی</span>
+              </button>
+              <button
+                type="button"
+                (click)="activeTab.set('voice')"
+                [class]="activeTab() === 'voice' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'"
+                class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
+                <mat-icon class="text-sm">record_voice_over</mat-icon>
+                <span>ئامرازە دەنگییەکان</span>
               </button>
             </div>
 
@@ -471,6 +480,12 @@ export type PrepModalTab = 'timing' | 'qa';
                   </div>
                 }
               </div>
+            }
+
+            @if (activeTab() === 'voice') {
+              <app-speaker-notes-voice
+                [presentation]="presentation"
+                [activeSlideIndex]="activeSlideIndex" />
             }
           </div>
         </div>
