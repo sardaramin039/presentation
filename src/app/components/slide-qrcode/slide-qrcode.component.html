@@ -1,0 +1,5 @@
+<div class="qr-frame" dir="rtl">
+  <canvas #canvas [attr.aria-label]="alt" role="img"></canvas>
+  <p class="qr-caption">{{ alt }}</p>
+  @if (error()) { <p class="qr-error" role="alert">{{ error() }}</p> }
+</div>
