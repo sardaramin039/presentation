@@ -1,4 +1,4 @@
-<section class="diagram-frame" dir="rtl" [attr.aria-label]="alt">
+<section class="diagram-frame" [attr.aria-busy]="loading()" dir="rtl" [attr.aria-label]="alt">
   <div #diagramHost class="diagram-render" dir="rtl"></div>
   @if (loading()) {
     <p class="diagram-status" role="status">هێڵکارییەکە ئامادە دەکرێت...</p>
