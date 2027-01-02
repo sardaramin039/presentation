@@ -391,6 +391,9 @@ export class AppComponent implements OnInit, OnDestroy {
       if (!this.presentationService.currentPresentation()) return;
       this.activeModal.set(null);
       this.isLivePresenterOpen.set(true);
+      if (typeof document !== 'undefined' && document.fullscreenEnabled && !document.fullscreenElement) {
+        void document.documentElement.requestFullscreen?.().catch(() => undefined);
+      }
       return;
     }
     this.isLivePresenterOpen.set(false);
@@ -403,6 +406,9 @@ export class AppComponent implements OnInit, OnDestroy {
   closeModal(): void {
     this.activeModal.set(null);
     this.isLivePresenterOpen.set(false);
+    if (typeof document !== 'undefined' && document.fullscreenElement) {
+      void document.exitFullscreen?.().catch(() => undefined);
+    }
   }
 
   addOrOpenAudienceQaSlide(): void {
