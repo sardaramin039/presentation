@@ -139,12 +139,12 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
     page.waitForEvent('download'),
     pptxButton.click()
   ]);
-  expect(pptxDownload.suggestedFilename()).toMatch(/\\.pptx$/i);
+  expect(pptxDownload.suggestedFilename()).toMatch(/\.pptx$/i);
   const pptxPath = testInfo.outputPath('generated-presentation.pptx');
   await pptxDownload.saveAs(pptxPath);
   const pptxBytes = await readFile(pptxPath);
   expect(pptxBytes.byteLength).toBeGreaterThan(1_000);
-  // A PPTX is an OOXML ZIP package; PK\\x03\\x04 is its local-file signature.
+  // A PPTX is an OOXML ZIP package with the local-file signature 50 4B 03 04.
   expect(pptxBytes.subarray(0, 4).toString('hex')).toBe('504b0304');
 
   console.log('[Presenter DOCX E2E] open presenter preparation modal');
