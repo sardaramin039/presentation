@@ -29,7 +29,7 @@ interface RecognitionLike {
   stop(): void;
   abort(): void;
 }
-interface RecognitionConstructorLike { new (): RecognitionLike; }
+type RecognitionConstructorLike = new () => RecognitionLike;
 interface SpeechWindow extends Window {
   SpeechRecognition?: RecognitionConstructorLike;
   webkitSpeechRecognition?: RecognitionConstructorLike;
