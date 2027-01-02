@@ -1,0 +1,4 @@
+:host { display: block; min-width: 0; }
+.chart-frame { width: 100%; min-height: 220px; height: clamp(220px, 35vw, 360px); direction: rtl; font-family: var(--font-sans, "Noto Sans Arabic", sans-serif); }
+.chart-frame canvas { direction: rtl; max-width: 100%; }
+.chart-error { margin-block-start: 8px; padding: 8px; background: #fff1f2; color: #b91c1c; border-radius: 8px; font-size: 12px; }
