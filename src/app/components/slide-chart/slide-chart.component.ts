@@ -16,6 +16,7 @@ export class SlideChartComponent implements AfterViewInit, OnChanges, OnDestroy 
   @Input() theme: 'cosmic' | 'sand' | 'emerald' | 'charcoal' = 'cosmic';
   @ViewChild('canvas') private canvas?: ElementRef<HTMLCanvasElement>;
   readonly error = signal('');
+  readonly loading = signal(false);
   private instance: Chart | null = null;
   private initialized = false;
 
@@ -45,11 +46,14 @@ export class SlideChartComponent implements AfterViewInit, OnChanges, OnDestroy 
     this.instance?.destroy();
     this.instance = null;
     this.error.set('');
-    if (!canvas || !this.chart?.labels?.length || !this.chart.datasets?.length) return;
+    if (!canvas || !this.chart?.labels?.length || !this.chart.datasets?.length) { this.loading.set(false); return; }
+    this.loading.set(true);
     try {
       this.instance = await this.charts.create(canvas, this.chart, this.theme);
     } catch {
       this.error.set('چارتەکە دروست نەکرا؛ تکایە داتای خانەکان بپشکنە.');
+    } finally {
+      this.loading.set(false);
     }
   }
 }
