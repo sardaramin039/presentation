@@ -25,6 +25,11 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "**/*",
+                "input": "src/assets/illustrations",
+                "output": "assets/illustrations"
               }
             ],
             "styles": [
