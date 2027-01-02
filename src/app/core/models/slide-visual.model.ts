@@ -33,7 +33,8 @@ export interface SlideVisualData {
 
   // ٣. داتای چارت (بەستراو بە chart-selection.service.ts)
   chart?: {
-    type: 'bar' | 'line' | 'doughnut' | 'radar' | 'scatter';
+    type: 'bar' | 'line' | 'doughnut'
+  | 'pie' | 'radar' | 'scatter';
     title: string;
     labels: string[];
     datasets: { label: string; data: number[]; color?: string }[];
@@ -44,4 +45,43 @@ export interface SlideVisualData {
     headers: string[];
     rows: string[][];
   };
+}
+
+export interface SlideDiagramData {
+  kind: 'flowchart' | 'timeline' | 'mindmap';
+  source: string;
+  alt?: string;
+}
+
+export interface SlideFormulaData {
+  latex: string;
+  displayMode: boolean;
+}
+
+export interface SlideQrCodeData {
+  value: string;
+  alt: string;
+}
+
+export interface SlideIconData {
+  name: string;
+  flipInRtl?: boolean;
+}
+
+export interface SlideIllustrationData {
+  file: string;
+  alt: string;
+}
+
+/** Optional visual authoring payloads. They are additive and do not replace slide text. */
+export interface SlideEnhancedVisualData {
+  diagram?: SlideDiagramData;
+  formula?: SlideFormulaData;
+  qrCode?: SlideQrCodeData;
+  icon?: SlideIconData;
+  illustration?: SlideIllustrationData;
+}
+
+declare module './slide-visual.model' {
+  interface SlideVisualData extends SlideEnhancedVisualData {}
 }
