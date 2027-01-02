@@ -1,0 +1,22 @@
+<div class="enhanced-visual" [attr.data-slide-advanced-visual]="slide?.slideNumber || 0" [attr.data-has-visual]="hasVisual ? 'true' : 'false'" [attr.data-slide-theme]="theme" [hidden]="!hasVisual" dir="rtl">
+  @if (slide?.visualData?.diagram; as diagram) {
+    <app-slide-diagram [source]="diagram.source" [alt]="diagram.alt || slide?.title || 'هێڵکاری'" />
+  }
+  @if (slide?.visualData?.chart; as chart) {
+    <app-slide-chart [chart]="chart" [theme]="theme" />
+  }
+  @if (slide?.visualData?.formula; as formula) {
+    <app-slide-formula [latex]="formula.latex" [displayMode]="formula.displayMode" />
+  }
+  @if (slide?.visualData?.qrCode; as qr) {
+    <app-slide-qrcode [value]="qr.value" [alt]="qr.alt" />
+  }
+  @if (slide?.visualData?.icon; as icon) {
+    <div class="slide-icon-badge" [class.flip-rtl]="icon.flipInRtl" aria-hidden="true">
+      <svg [lucideIcon]="selectedIcon" [size]="38"></svg>
+    </div>
+  }
+  @if (slide?.visualData?.illustration; as illustration) {
+    <img class="slide-illustration" [src]="'/assets/illustrations/' + illustration.file" [alt]="illustration.alt" loading="lazy" />
+  }
+</div>
