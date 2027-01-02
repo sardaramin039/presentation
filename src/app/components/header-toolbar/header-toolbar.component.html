@@ -47,6 +47,8 @@
               <button type="button" (click)="triggerOpenModal('prep')"><mat-icon>schedule</mat-icon><span>کات و پرسیاری بینەران</span></button>
               <button type="button" (click)="triggerOpenModal('outline')"><mat-icon>format_list_bulleted</mat-icon><span>نەخشەی سلایدەکان</span></button>
               <button type="button" (click)="triggerOpenModal('teleprompter')"><mat-icon>record_voice_over</mat-icon><span>دۆخی وتارخوێن</span></button>
+              <button type="button" (click)="triggerOpenModal('live-presenter')"><mat-icon>slideshow</mat-icon><span>پێشکەشکردنی ڕاستەوخۆ</span></button>
+              <button type="button" (click)="onExportRasterPptx()" [disabled]="snapshotExport.isExporting()"><mat-icon>image</mat-icon><span>هەناردەکردنی وەک وێنە (پاراستنی فۆنت و RTL)</span></button>
               <button type="button" (click)="triggerOpenModal('share')"><mat-icon>share</mat-icon><span>هاوبەشکردن</span></button>
               <button type="button" (click)="triggerOpenModal('shortcuts')"><mat-icon>keyboard</mat-icon><span>کورتکراوەکانی کیبۆرد</span></button>
               <div class="editor-menu-divider"></div>
