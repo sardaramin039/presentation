@@ -36,6 +36,10 @@ export class SlideChartService {
       CategoryScale, LinearScale, BarElement, LineElement, PointElement,
       ArcElement, RadialLinearScale, Tooltip, Legend, Title, Filler
     );
+    ChartConstructor.defaults.font.family = 'Noto Sans Arabic, Vazirmatn, sans-serif';
+    ChartConstructor.defaults.locale = 'ckb';
+    const context = canvas.getContext('2d');
+    if (context) context.direction = 'rtl';
 
     const palette = this.getPalette(theme);
     const requestedType = data.type === 'pie' ? 'pie' : data.type;
@@ -76,12 +80,14 @@ export class SlideChartService {
             rtl: true,
             textDirection: 'rtl',
             labels: {
+              textDirection: 'rtl',
               color: theme === 'sand' ? '#292524' : '#e2e8f0',
               font: { family: 'Noto Sans Arabic, Vazirmatn, sans-serif', size: 11 }
             }
           },
           tooltip: {
             rtl: true,
+            textDirection: 'rtl',
             titleFont: { family: 'Noto Sans Arabic, Vazirmatn, sans-serif' },
             bodyFont: { family: 'Noto Sans Arabic, Vazirmatn, sans-serif' }
           }
