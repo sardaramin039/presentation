@@ -15,6 +15,7 @@ export class SlideQrCodeComponent implements AfterViewInit, OnChanges, OnDestroy
   @Input() alt = 'کۆدی QR بۆ سەرچاوە';
   @ViewChild('canvas') private canvas?: ElementRef<HTMLCanvasElement>;
   readonly error = signal('');
+  readonly loading = signal(false);
   private ready = false;
   private sequence = 0;
 
@@ -34,10 +35,13 @@ export class SlideQrCodeComponent implements AfterViewInit, OnChanges, OnDestroy
     if (!canvas || !this.value.trim()) return;
     const sequence = ++this.sequence;
     this.error.set('');
+    this.loading.set(true);
     try {
       await this.qr.renderToCanvas(canvas, this.value);
     } catch {
       if (sequence === this.sequence) this.error.set('کۆدی QR دروست نەکرا؛ بەستەرەکە بپشکنە.');
+    } finally {
+      if (sequence === this.sequence) this.loading.set(false);
     }
   }
 }
