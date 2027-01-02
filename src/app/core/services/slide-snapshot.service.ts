@@ -88,7 +88,13 @@ export class SlideSnapshotService {
     await document.fonts?.ready;
     // Third-party renderers are lazy-loaded on demand. Allow a short, bounded
     // paint window so the final diagram/chart/formula pixels reach the DOM.
-    await new Promise(resolve => setTimeout(resolve, 260));
+    for (let attempt = 0; attempt < 60; attempt++) {
+      await this.nextFrame();
+      const pending = Array.from(document.querySelectorAll<HTMLElement>('[data-slide-advanced-visual] [aria-busy]'))
+        .some(node => node.getAttribute('aria-busy') === 'true');
+      if (!pending) break;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
     await this.nextFrame();
   }
 
