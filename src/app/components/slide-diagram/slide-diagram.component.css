@@ -1,0 +1,8 @@
+:host { display: block; min-width: 0; }
+.diagram-frame { width: 100%; overflow: auto; border-radius: 12px; padding: 12px; background: var(--slide-card-bg, #fff); font-family: var(--font-sans, "Noto Sans Arabic", sans-serif); }
+.diagram-render { min-width: 0; direction: rtl; unicode-bidi: isolate; }
+.diagram-render :host { font-family: var(--font-sans, "Noto Sans Arabic", sans-serif); }
+.diagram-render svg { max-width: 100%; height: auto; font-family: var(--font-sans, "Noto Sans Arabic", sans-serif) !important; }
+.diagram-render foreignObject, .diagram-render foreignObject div { direction: rtl !important; text-align: right !important; font-family: var(--font-sans, "Noto Sans Arabic", sans-serif) !important; }
+.diagram-status, .diagram-error { margin-block-start: 8px; font-size: 12px; text-align: center; }
+.diagram-error { color: #b91c1c; background: #fff1f2; border-radius: 8px; padding: 8px; }
