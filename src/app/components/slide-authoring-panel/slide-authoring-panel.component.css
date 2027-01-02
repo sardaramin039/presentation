@@ -1,0 +1,17 @@
+:host { display: block; min-width: 0; }
+.authoring-panel { display: flex; flex-direction: column; gap: 10px; color: #e2e8f0; }
+.authoring-panel header h3 { font-size: 12px; font-weight: 800; }
+.authoring-panel header p, .authoring-panel label, .status, .warning { font-size: 10px; line-height: 1.7; color: #94a3b8; }
+.authoring-panel details { display: flex; flex-direction: column; gap: 7px; padding: 9px; border: 1px solid #334155; border-radius: 10px; background: #020617; }
+.authoring-panel summary { cursor: pointer; color: #cbd5e1; font-size: 11px; font-weight: 800; }
+.authoring-panel input:not([type=checkbox]), .authoring-panel select, .authoring-panel textarea { width: 100%; min-width: 0; border: 1px solid #334155; border-radius: 7px; padding: 7px; background: #0f172a; color: #f8fafc; font-size: 10px; }
+.authoring-panel textarea { resize: vertical; line-height: 1.7; }
+.authoring-panel button { border-radius: 7px; padding: 7px 9px; background: #4338ca; color: white; font-size: 10px; font-weight: 700; cursor: pointer; }
+.authoring-panel button:disabled { opacity: .45; cursor: not-allowed; }
+.inline-toggle { display: flex; align-items: center; gap: 6px; }
+.warning { color: #fcd34d !important; background: #422006; border-radius: 7px; padding: 8px; }
+.ai-actions { display: flex; gap: 6px; }
+.authoring-panel pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 8px; border-radius: 7px; background: #111827; color: #c7d2fe; font-size: 10px; }
+.status { color: #a5b4fc; }
+.validation-message { color: #fcd34d; font-size: 10px; }
+.empty { color: #64748b; font-size: 11px; text-align: center; padding: 12px; }
