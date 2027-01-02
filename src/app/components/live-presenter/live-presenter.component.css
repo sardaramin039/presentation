@@ -10,7 +10,7 @@
 .live-actions button { border: 1px solid #475569; border-radius: 8px; padding: 7px 10px; color: #e2e8f0; background: #1e293b; font-size: 10px; cursor: pointer; }
 .live-stage { flex: 1; min-height: 0; overflow: hidden; }
 .reveal { width: 100%; height: 100%; direction: rtl; font-family: "Noto Sans Arabic", "Vazirmatn", sans-serif; }
-.reveal :global(section), .reveal h2, .reveal h3, .reveal p, .reveal li { font-family: "Noto Sans Arabic", "Vazirmatn", sans-serif; direction: rtl; text-align: right; }
+.reveal section, .reveal h2, .reveal h3, .reveal p, .reveal li { font-family: "Noto Sans Arabic", "Vazirmatn", sans-serif; direction: rtl; text-align: right; }
 .reveal h2 { font-size: clamp(26px, 3vw, 44px); }
 .reveal ul { display: flex; flex-direction: column; gap: 14px; padding-inline-start: 1.2em; font-size: clamp(16px, 2vw, 27px); line-height: 1.7; }
 .live-citations { margin-block-start: 22px; color: #cbd5e1; font-size: 11px; line-height: 1.7; }
