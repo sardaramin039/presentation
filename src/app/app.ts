@@ -24,6 +24,10 @@ import { SlideThumbnailsComponent } from './components/slide-thumbnails/slide-th
 import { SlideCanvasComponent } from './components/slide-canvas/slide-canvas.component';
 import { AcademicReviewPanelComponent } from './components/academic-review-panel/academic-review-panel.component';
 import { ResearchSourcesPanelComponent } from './components/research-sources-panel/research-sources-panel.component';
+import { SlideAuthoringPanelComponent } from './components/slide-authoring-panel/slide-authoring-panel.component';
+import { SpeakerNotesVoiceComponent } from './components/speaker-notes-voice/speaker-notes-voice.component';
+import { RefsSearchPanelComponent } from './components/refs-search-panel/refs-search-panel.component';
+import { LivePresenterComponent } from './components/live-presenter/live-presenter.component';
 
 // سێرڤسە سەرەکییەکان
 import { PresentationService } from './core/services/presentation/presentation.service';
@@ -73,7 +77,11 @@ export type { Slide, Presentation, SampleTopic, AcademicLevel, SlideTheme, Expor
     SlideThumbnailsComponent,
     SlideCanvasComponent,
     AcademicReviewPanelComponent,
-    ResearchSourcesPanelComponent
+    ResearchSourcesPanelComponent,
+    SlideAuthoringPanelComponent,
+    SpeakerNotesVoiceComponent,
+    RefsSearchPanelComponent,
+    LivePresenterComponent
   ],
   templateUrl: './app.html',
   styleUrl: './app.css',
@@ -105,6 +113,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly activeRightTab = signal<'design' | 'research' | 'review' | null>('design');
   readonly designSubTab = signal<'style' | 'export'>('style');
   readonly activeModal = signal<string | null>(null);
+  readonly isLivePresenterOpen = signal(false);
 
   // Direction State (RTL / LTR)
   readonly currentDir = signal<'rtl' | 'ltr'>('rtl');
@@ -376,6 +385,13 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   openModal(modalName: string): void {
+    if (modalName === 'live-presenter') {
+      if (!this.presentationService.currentPresentation()) return;
+      this.activeModal.set(null);
+      this.isLivePresenterOpen.set(true);
+      return;
+    }
+    this.isLivePresenterOpen.set(false);
     if (modalName === 'share') {
       this.shareURL = typeof window !== 'undefined' ? window.location.href : 'https://aso-presentations.krd';
     }
@@ -384,6 +400,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   closeModal(): void {
     this.activeModal.set(null);
+    this.isLivePresenterOpen.set(false);
   }
 
   addOrOpenAudienceQaSlide(): void {
