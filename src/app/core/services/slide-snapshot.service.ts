@@ -49,13 +49,14 @@ export class SlideSnapshotService {
         const selector = kind === 'slide'
           ? '[data-slide-snapshot]'
           : 'app-slide-enhanced-visual[data-has-visual="true"]';
-        const element = document.querySelector<HTMLElement>(selector);
-        if (!element || (kind === 'visual' && element.hidden)) continue;
+        const element = Array.from(document.querySelectorAll<HTMLElement>(selector))
+          .find(node => !node.hidden && node.getClientRects().length > 0);
+        if (!element) continue;
 
         try {
           const rect = element.getBoundingClientRect();
-          const width = Math.max(1, Math.ceil(element.scrollWidth || rect.width));
-          const height = Math.max(1, Math.ceil(element.scrollHeight || rect.height));
+          const width = kind === 'slide' ? 1280 : Math.max(1, Math.ceil(element.scrollWidth || rect.width));
+          const height = kind === 'slide' ? 720 : Math.max(1, Math.ceil(element.scrollHeight || rect.height));
           const scale = Math.max(1, Math.min(2, Math.sqrt(14_000_000 / (width * height))));
           const image = await toPng(element, {
             cacheBust: true,
