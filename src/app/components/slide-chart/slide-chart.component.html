@@ -1,4 +1,4 @@
-<div class="chart-frame" dir="rtl">
+<div class="chart-frame" dir="rtl" [attr.aria-busy]="loading()">
   <canvas #canvas role="img" [attr.aria-label]="chart?.title || 'چارتی زانستی'"></canvas>
   @if (error()) { <p class="chart-error" role="alert">{{ error() }}</p> }
 </div>
