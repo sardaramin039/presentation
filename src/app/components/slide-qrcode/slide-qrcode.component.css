@@ -1,0 +1,5 @@
+:host { display: inline-flex; max-width: 100%; }
+.qr-frame { display: flex; flex-direction: column; align-items: center; gap: 6px; background: white; border-radius: 12px; padding: 10px; max-width: 100%; }
+.qr-frame canvas { width: 180px; height: 180px; max-width: 100%; image-rendering: crisp-edges; }
+.qr-caption { color: #334155; font-size: 11px; text-align: center; direction: rtl; }
+.qr-error { color: #b91c1c; font-size: 11px; }
