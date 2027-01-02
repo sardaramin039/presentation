@@ -44,7 +44,6 @@ export class SlideAuthoringPanelComponent {
   readonly aiMessage = signal('');
   readonly aiProgress = signal<LocalAiProgress | null>(null);
   readonly aiBusy = signal(false);
-  private readonly pendingAi = new LocalAiServiceProxy();
 
   constructor(
     private readonly presentation: PresentationService,
@@ -156,6 +155,3 @@ export class SlideAuthoringPanelComponent {
     this.changed.emit();
   }
 }
-
-// A type-only placeholder intentionally kept out of DI; the real service is injected above.
-class LocalAiServiceProxy {}
