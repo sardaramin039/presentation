@@ -4,6 +4,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { PresentationService } from '../../core/services/presentation/presentation.service';
 import { ExportService } from '../../core/services/workspace/export.service';
 import { AuthService } from '../../core/services/workspace/auth.service';
+import { SlideSnapshotExportService } from '../../core/services/slide-snapshot-export.service';
 
 @Component({
   selector: 'app-header-toolbar',
@@ -16,6 +17,7 @@ export class HeaderToolbarComponent {
   readonly presentationService = inject(PresentationService);
   readonly exportService = inject(ExportService);
   readonly authService = inject(AuthService);
+  readonly snapshotExport = inject(SlideSnapshotExportService);
 
   readonly activeTab = input<'design' | 'research' | 'review' | null>(null);
   readonly activeRightTab = input<'design' | 'research' | 'review' | null>(null);
@@ -36,6 +38,7 @@ export class HeaderToolbarComponent {
   readonly navigateToDashboard = output<void>();
   readonly undoTriggered = output<void>();
   readonly redoTriggered = output<void>();
+  readonly statusMessage = output<string>();
 
   toggleMoreMenu(): void {
     this.moreMenuOpen.update(v => !v);
@@ -85,6 +88,18 @@ export class HeaderToolbarComponent {
       } catch (e) {
         console.error('HeaderToolbar PPTX export failed:', e);
       }
+    }
+  }
+
+  async onExportRasterPptx(): Promise<void> {
+    const presentation = this.presentationService.currentPresentation();
+    if (!presentation || this.snapshotExport.isExporting()) return;
+    this.closeMoreMenu();
+    try {
+      await this.snapshotExport.exportRasterPptx(presentation);
+      this.statusMessage.emit('هەناردەی وێنەیی PPTX بە سەرکەوتوویی دروست کرا؛ وتەی پێشکەشکار لە Notes پارێزرا.');
+    } catch {
+      this.statusMessage.emit(this.snapshotExport.warning() || 'هەناردەی وێنەیی سەرکەوتوو نەبوو.');
     }
   }
 
