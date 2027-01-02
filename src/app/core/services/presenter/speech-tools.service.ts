@@ -64,7 +64,8 @@ export class SpeechToolsService {
   startDictation(
     language: PresenterSpeechLanguage,
     onTranscript: (text: string) => void,
-    onError: (message: string) => void
+    onError: (message: string) => void,
+    onStopped: () => void = () => undefined
   ): () => void {
     if (typeof window === 'undefined') {
       onError('ناسینەوەی دەنگ لەم ژینگەیەدا بەردەست نییە.');
@@ -103,7 +104,10 @@ export class SpeechToolsService {
       onError(messages[event.error] || 'ناسینەوەی دەنگ وەستا؛ دەتوانیت دووبارە هەوڵ بدەیتەوە.');
     };
     recognition.onend = () => {
-      if (this.recognition === recognition) this.recognition = null;
+      if (this.recognition === recognition) {
+        this.recognition = null;
+        onStopped();
+      }
     };
 
     try {
