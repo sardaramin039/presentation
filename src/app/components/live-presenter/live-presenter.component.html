@@ -1,0 +1,47 @@
+<div class="live-overlay" dir="rtl">
+  <header class="live-toolbar" dir="rtl">
+    <div class="live-title"><strong>{{ presentation?.title }}</strong><span>{{ activeIndex() + 1 }} / {{ presentation?.slides?.length || 0 }}</span></div>
+    <div class="live-actions">
+      <span class="timer" dir="ltr">{{ formatElapsed() }}</span>
+      <button type="button" (click)="toggleNotes()" [attr.aria-pressed]="notesOpen()">وتەی پێشکەشکار</button>
+      <button type="button" (click)="closePresenter()">داخستن ✕</button>
+    </div>
+  </header>
+
+  @if (error()) {
+    <p class="live-error" role="alert">{{ error() }}</p>
+  } @else if (!isReady()) {
+    <p class="live-loading" role="status">دۆخی پێشکەشکردن ئامادە دەکرێت...</p>
+  }
+
+  <main class="live-stage">
+    <div #revealRoot class="reveal" dir="rtl">
+      <div class="slides" dir="rtl">
+        @for (slide of (presentation?.slides || []); track $index) {
+          <section [attr.data-transition]="'fade'" dir="rtl">
+            <h2>{{ slide.title }}</h2>
+            @if (slide.subtitle) { <h3>{{ slide.subtitle }}</h3> }
+            <ul>
+              @for (point of (slide.points || []); track $index) { <li>{{ point }}</li> }
+            </ul>
+            <app-slide-enhanced-visual [slide]="slide" [theme]="theme" />
+            @if (slide.citations?.length || slide.sources?.length) {
+              <footer class="live-citations">{{ (slide.citations?.length ? slide.citations : slide.sources)?.join(' · ') }}</footer>
+            }
+          </section>
+        }
+      </div>
+    </div>
+  </main>
+
+  @if (notesOpen() && presentation?.slides?.[activeIndex()]; as slide) {
+    <aside class="notes-drawer" dir="rtl">
+      <div class="notes-heading">
+        <strong>وتەی پێشکەشکار</strong>
+        <button type="button" (click)="toggleNotes()" aria-label="داخستنی وتەی پێشکەشکار">✕</button>
+      </div>
+      <p>{{ slide.speakerNotes || 'بۆ ئەم سلایدە هیچ وتەیەکی پێشکەشکار تۆمار نەکراوە.' }}</p>
+      <div class="notes-footer"><span>سلایدی {{ activeIndex() + 1 }}</span><span dir="ltr">{{ formatElapsed() }}</span></div>
+    </aside>
+  }
+</div>
