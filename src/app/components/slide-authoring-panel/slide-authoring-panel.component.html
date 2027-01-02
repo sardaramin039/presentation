@@ -1,0 +1,89 @@
+<section class="authoring-panel" dir="rtl">
+  @if (slide) {
+    <header>
+      <h3>ئامرازە پیشەییەکانی دیمەنی سلاید</h3>
+      <p>دیمەنی نوێ بە جیا لە دەق و وتەی پێشکەشکار پاشەکەوت دەکرێت.</p>
+    </header>
+
+    <details open>
+      <summary>هێڵکاریی Mermaid</summary>
+      <label>جۆری هێڵکاری
+        <select [ngModel]="diagramKind()" (ngModelChange)="diagramKind.set($event)">
+          <option value="flowchart">فلوچارت</option>
+          <option value="timeline">هێڵی کاتی</option>
+          <option value="mindmap">نەخشەی بیرۆکە</option>
+        </select>
+      </label>
+      <textarea [ngModel]="diagramSource()" (ngModelChange)="diagramSource.set($event)"
+        rows="6" dir="ltr" style="unicode-bidi:isolate"
+        aria-label="کۆدی Mermaid" placeholder="flowchart TD&#10; A --> B"></textarea>
+      <button type="button" (click)="saveDiagram()">پاشەکەوتکردنی هێڵکاری</button>
+      @if (slide.visualData?.diagram; as diagram) {
+        <app-slide-diagram [source]="diagram.source" [alt]="diagram.alt || slide.title" />
+      }
+    </details>
+
+    <details>
+      <summary>چارتی داتا (Chart.js)</summary>
+      <label>جۆری چارت
+        <select [ngModel]="chartKind()" (ngModelChange)="chartKind.set($event)">
+          <option value="bar">ستوونی</option>
+          <option value="line">هێڵی</option>
+          <option value="pie">بازنەیی</option>
+          <option value="doughnut">بازنەیی کوندار</option>
+        </select>
+      </label>
+      <input [ngModel]="chartTitle()" (ngModelChange)="chartTitle.set($event)" placeholder="ناونیشانی چارت" />
+      <label>ناوی خانەکان (بە ، جیا بکەرەوە)</label>
+      <input [ngModel]="chartLabels()" (ngModelChange)="chartLabels.set($event)" dir="rtl" />
+      <label>بەهاکان (بە ، جیا بکەرەوە)</label>
+      <input [ngModel]="chartValues()" (ngModelChange)="chartValues.set($event)" dir="ltr" style="unicode-bidi:isolate" />
+      <button type="button" (click)="saveChart()">پاشەکەوتکردنی چارت</button>
+      @if (slide.visualData?.chart; as chart) { <app-slide-chart [chart]="chart" [theme]="theme" /> }
+    </details>
+
+    <details>
+      <summary>هاوکێشەی زانستی (KaTeX)</summary>
+      <textarea [ngModel]="formulaLatex()" (ngModelChange)="formulaLatex.set($event)"
+        dir="ltr" style="unicode-bidi:isolate" rows="3" placeholder="\frac{a}{b} = c"></textarea>
+      <label class="inline-toggle"><input type="checkbox" [ngModel]="formulaDisplay()" (ngModelChange)="formulaDisplay.set($event)" /> دۆخی ناوەندی</label>
+      <button type="button" (click)="saveFormula()">پاشەکەوتکردنی هاوکێشە</button>
+      @if (slide.visualData?.formula; as formula) { <app-slide-formula [latex]="formula.latex" [displayMode]="formula.displayMode" /> }
+    </details>
+
+    <details>
+      <summary>کۆدی QR</summary>
+      <input [ngModel]="qrValue()" (ngModelChange)="qrValue.set($event)" dir="ltr" style="unicode-bidi:isolate"
+        placeholder="https://doi.org/..." />
+      <button type="button" (click)="saveQrCode()">دروستکردنی QR</button>
+      @if (slide.visualData?.qrCode; as qr) { <app-slide-qrcode [value]="qr.value" [alt]="qr.alt" /> }
+    </details>
+
+    <details>
+      <summary>ئایکۆن و وێنەی ناوخۆیی</summary>
+      <app-slide-illustration-picker (iconSelected)="onIconSelected($event)" (illustrationSelected)="onIllustrationSelected($event)" />
+      @if (iconMessage()) { <p class="status">{{ iconMessage() }}</p> }
+    </details>
+
+    <details>
+      <summary>یاریدەدەری AIی ناوخۆیی (بێ API — ئارەزوومەندانە)</summary>
+      <p class="warning">دەرکردنی وشە سەرەکییەکان بێ داگرتنی مۆدێل کار دەکات. پوختەکردنەوە مۆدێلێکی نزیکەی 170 MB داگرێت؛ دەتوانێت لە مۆبایلە کۆنەکان خاو بێت. کوالێتی زمانی کوردی پێویستی بە پێداچوونەوەی مرۆیی هەیە.</p>
+      <select [ngModel]="aiTask()" (ngModelChange)="aiTask.set($event)">
+        <option value="keywords">دەرهێنانی وشە و خاڵی سەرەکی</option>
+        <option value="summary">پێشنیاری پوختەی کورت</option>
+      </select>
+      <div class="ai-actions">
+        <button type="button" (click)="runLocalTask()" [disabled]="aiBusy()">جێبەجێکردن</button>
+        <button type="button" (click)="cancelLocalTask()" [disabled]="!aiBusy()">وەستان</button>
+      </div>
+      @if (aiProgress(); as progress) {
+        <p class="status">{{ progress.status }} {{ progress.progress ? (progress.progress | number:'1.0-0') + '%' : '' }}</p>
+      }
+      @if (aiResult()) { <pre>{{ aiResult() }}</pre> }
+      @if (aiMessage()) { <p class="status">{{ aiMessage() }}</p> }
+    </details>
+    @if (aiMessage()) { <p class="validation-message">{{ aiMessage() }}</p> }
+  } @else {
+    <p class="empty">سلایدێک هەڵبژێرە بۆ زیادکردنی دیمەنی پیشەیی.</p>
+  }
+</section>
