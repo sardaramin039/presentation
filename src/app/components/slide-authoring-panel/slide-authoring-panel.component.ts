@@ -54,6 +54,16 @@ export class SlideAuthoringPanelComponent {
     return this.slide?.visualData || null;
   }
 
+  setDiagramKind(kind: DiagramKind): void {
+    this.diagramKind.set(kind);
+    const templates: Record<DiagramKind, string> = {
+      flowchart: 'flowchart TD\\n A[دەستپێک] --> B[پشکنینی بەڵگە]\\n B --> C[شیکردنەوە]\\n C --> D[ئەنجام]',
+      timeline: 'timeline\\n title هێڵی کاتی توێژینەوە\\n گام ١ : پێناسە\\n گام ٢ : کۆکردنەوەی بەڵگە\\n گام ٣ : شیکردنەوە',
+      mindmap: 'mindmap\\n root((بابەتی سەرەکی))\\n  تیۆری\\n   چەمکەکان\\n  میتۆدۆلۆژی\\n   بەڵگە\\n  ئەنجام'
+    };
+    this.diagramSource.set(templates[kind]);
+  }
+
   saveDiagram(): void {
     this.patchVisual({
       diagram: { kind: this.diagramKind(), source: this.diagramSource().trim(), alt: this.slide?.title || 'هێڵکاریی زانستی' }
