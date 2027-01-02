@@ -108,6 +108,7 @@ export class EditablePptxObjectModelService {
       timingSchedule?: PresentationTimingSchedule;
       qaBundle?: AudienceQaBundle | null;
       userId?: string | null;
+      visualSnapshots?: Record<number, string>;
     }
   ): EditablePresentationModel {
     const themeKey = options?.exportTheme || 'professional';
@@ -325,9 +326,24 @@ export class EditablePptxObjectModelService {
         }
       });
 
-      // Visual element: a sourced chart, real photo, or explanatory visual card.
+      // Rasterized visual blocks preserve Mermaid/KaTeX/Chart.js/QR fidelity.
+      // The surrounding text remains native/editable and notes stay independent.
+      const visualSnapshot = options?.visualSnapshots?.[index];
       const chart = slide.visualData?.chart;
-      if (chart && chart.labels.length > 1 && chart.datasets.length > 0) {
+      if (visualSnapshot) {
+        slideObjects.push({
+          id: `slide_${index}_visual_snapshot`,
+          type: 'image',
+          isNativeEditable: false,
+          properties: {
+            xPct: 5,
+            yPct: 22,
+            wPct: 30,
+            hPct: 58,
+            base64Image: visualSnapshot
+          }
+        });
+      } else if (chart && chart.labels.length > 1 && chart.datasets.length > 0) {
         const supportedChartType = chart.type === 'line' ? 'line' : chart.type === 'doughnut' ? 'donut' : 'column';
         slideObjects.push({
           id: `slide_${index}_research_chart`,
