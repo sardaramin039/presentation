@@ -1,0 +1,25 @@
+<section class="picker" dir="rtl" aria-label="هەڵبژاردنی ئایکۆن و وێنەی ئامادە">
+  <h4>ئایکۆنی Lucide</h4>
+  <div class="icon-grid">
+    @for (item of icons; track item.id) {
+      <button type="button" (click)="selectIcon(item.id)" [title]="item.label" [attr.aria-label]="item.label">
+        <svg [lucideIcon]="item.icon" [size]="22" aria-hidden="true"></svg>
+        <span>{{ item.label }}</span>
+      </button>
+    }
+  </div>
+
+  <h4>گەلەری وێنەی ناوخۆیی</h4>
+  @if (localItems().length) {
+    <div class="illustration-grid">
+      @for (item of localItems(); track item.file) {
+        <button type="button" (click)="illustrationSelected.emit(item)">
+          <img [src]="'/assets/illustrations/' + item.file" [alt]="item.alt" loading="lazy" />
+          <span>{{ item.label }}</span>
+        </button>
+      }
+    </div>
+  } @else {
+    <p class="empty">هێشتا هیچ وێنەیەکی SVG تۆمار نەکراوە. وێنەیەکی ئازادی unDraw لە ناو <span dir="ltr">src/assets/illustrations/</span> دابنێ و ناوی فایلەکە لە <span dir="ltr">manifest.json</span> زیاد بکە.</p>
+  }
+</section>
