@@ -53,7 +53,7 @@ export class AcademicRefsService {
       this.searchOpenAlex(clean, limit),
       this.searchCrossref(clean, limit)
     ]);
-    const combined = [...openAlex.items, ...crossref.items];
+    const combined = [...crossref.items, ...openAlex.items];
     const seen = new Set<string>();
     const items = combined.filter(item => {
       const identity = item.doi?.toLowerCase() || item.title.toLocaleLowerCase();
