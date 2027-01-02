@@ -8,7 +8,7 @@ export interface DiagramRenderResult {
 @Injectable({ providedIn: 'root' })
 export class DiagramsService {
   private configured = false;
-  private loadPromise?: ReturnType<typeof import('mermaid').then>;
+  private loadPromise?: Promise<typeof import('mermaid')>;
 
   async render(source: string): Promise<DiagramRenderResult> {
     const clean = source.trim();
