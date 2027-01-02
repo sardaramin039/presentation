@@ -1,3 +1,5 @@
+import { verifyOpenAlexRecordsWithCrossref } from './crossref-evidence-verification.util';
+
 export interface OpenAlexEvidenceRecord {
   reference: string;
   title: string;
@@ -5,6 +7,7 @@ export interface OpenAlexEvidenceRecord {
   publicationYear?: number;
   doi?: string;
   recordUrl: string;
+  crossrefStatus?: 'verified' | 'metadata_mismatch' | 'not_found' | 'unavailable' | 'no_doi';
 }
 
 export interface LicensedCommonsImage {
@@ -123,7 +126,7 @@ export async function searchOpenAlexEvidence(topic: string): Promise<OpenAlexEvi
     if (!response.ok) return [];
 
     const payload = await response.json() as { results?: OpenAlexWork[] };
-    return (payload.results || [])
+    const records = (payload.results || [])
       .filter(work => work && work.is_retracted !== true && plainText(work.title, 400).length > 0)
       .map(work => {
         const recordUrl = typeof work.id === 'string' && work.id.startsWith('https://openalex.org/')
@@ -141,6 +144,24 @@ export async function searchOpenAlexEvidence(topic: string): Promise<OpenAlexEvi
       })
       .filter(record => Boolean(record.recordUrl && record.abstract.length >= 160 && record.reference))
       .slice(0, 5);
+
+    // DOI-bearing records are cross-checked before they are exposed as citeable
+    // research context. Metadata conflicts are excluded; outages remain clearly
+    // labelled as unverified rather than being mistaken for successful checks.
+    const checks = await verifyOpenAlexRecordsWithCrossref(records);
+    return checks.flatMap(check => {
+      if (check.status === 'metadata_mismatch' || check.status === 'not_found') return [];
+      const statusLabel = check.status === 'verified'
+        ? 'Crossref DOI/title/year verified'
+        : check.status === 'no_doi'
+          ? 'OpenAlex record only; no DOI available; unverified'
+          : 'Crossref unavailable; metadata unverified';
+      return [{
+        ...check.record,
+        crossrefStatus: check.status,
+        reference: check.record.reference + ' [' + statusLabel + ']'
+      }];
+    });
   } catch {
     return [];
   }
