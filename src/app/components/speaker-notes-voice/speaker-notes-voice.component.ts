@@ -148,6 +148,9 @@ export class SpeakerNotesVoiceComponent implements OnChanges, OnDestroy {
       this.status.set(message);
       this.listening.set(false);
       this.stopRecognition = null;
+    }, () => {
+      this.listening.set(false);
+      this.stopRecognition = null;
     });
     this.listening.set(true);
   }
