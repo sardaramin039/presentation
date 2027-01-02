@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 test.beforeEach(async ({ page }) => {
   // This UI journey intentionally does not spend a Gemini key or call a live quota service.
@@ -128,6 +129,23 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
   }
   const closingSlideTitle = page.locator('h4:visible').filter({ hasText: 'Thank You — Questions and Answers' }).first();
   await expect(closingSlideTitle).toBeVisible();
+
+  // Exercise the real client-side PowerPoint export path in desktop and mobile
+  // browser projects, not only the mocked generation response or unit service.
+  const pptxButton = page.getByRole('button', { name: 'PowerPoint', exact: true });
+  await expect(pptxButton).toBeVisible();
+  await expect(pptxButton).toBeEnabled();
+  const [pptxDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    pptxButton.click()
+  ]);
+  expect(pptxDownload.suggestedFilename()).toMatch(/\\.pptx$/i);
+  const pptxPath = testInfo.outputPath('generated-presentation.pptx');
+  await pptxDownload.saveAs(pptxPath);
+  const pptxBytes = await readFile(pptxPath);
+  expect(pptxBytes.byteLength).toBeGreaterThan(1_000);
+  // A PPTX is an OOXML ZIP package; PK\\x03\\x04 is its local-file signature.
+  expect(pptxBytes.subarray(0, 4).toString('hex')).toBe('504b0304');
 
   console.log('[Presenter DOCX E2E] open presenter preparation modal');
   if (testInfo.project.name === 'mobile-chromium') {
