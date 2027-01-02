@@ -45,6 +45,11 @@ export interface SlideVisualData {
     headers: string[];
     rows: string[][];
   };
+  diagram?: SlideDiagramData;
+  formula?: SlideFormulaData;
+  qrCode?: SlideQrCodeData;
+  icon?: SlideIconData;
+  illustration?: SlideIllustrationData;
 }
 
 export interface SlideDiagramData {
@@ -80,8 +85,4 @@ export interface SlideEnhancedVisualData {
   qrCode?: SlideQrCodeData;
   icon?: SlideIconData;
   illustration?: SlideIllustrationData;
-}
-
-declare module './slide-visual.model' {
-  interface SlideVisualData extends SlideEnhancedVisualData {}
 }
