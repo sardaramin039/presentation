@@ -1,0 +1,35 @@
+<section class="refs-panel" dir="rtl">
+  <header>
+    <h3>گەڕانی سەرچاوەی ئەکادیمی</h3>
+    <p>گەڕان لە تۆمارە ڕاستەقینەکانی OpenAlex و Crossref؛ بەبێ API Key.</p>
+  </header>
+  <label class="search-row">
+    <span class="sr-only">وشەی گەڕان</span>
+    <input [(ngModel)]="query" (keydown.enter)="search()" placeholder="ناونیشان، نووسەر یان بابەتی توێژینەوە..." />
+    <button type="button" (click)="search()" [disabled]="isSearching() || !query.trim()">{{ isSearching() ? 'گەڕان...' : 'گەڕان' }}</button>
+  </label>
+  <div class="style-row">
+    <label for="citation-style">شێوازی ئاماژەدان</label>
+    <select id="citation-style" [ngModel]="style()" (ngModelChange)="style.set($event)">
+      <option value="apa7">APA 7th</option>
+      <option value="harvard">Harvard</option>
+    </select>
+  </div>
+  @if (error()) { <p class="status" role="status">{{ error() }}</p> }
+  <div class="results">
+    @for (source of results(); track source.id) {
+      <article>
+        <strong>{{ source.title }}</strong>
+        <p>{{ source.authors.slice(0, 4).join('؛ ') || 'نووسەر تۆمار نەکراوە' }} · {{ source.year || 'ساڵ بەردەست نییە' }}</p>
+        <pre dir="rtl">{{ format(source) }}</pre>
+        <p class="ltr-link" dir="ltr">{{ source.doi ? 'https://doi.org/' + source.doi : source.url }}</p>
+        <div class="actions">
+          <span>{{ source.provider }}</span>
+          <button type="button" (click)="insert(source)">زیادکردن بۆ سلایدی سەرچاوەکان + QR</button>
+        </div>
+      </article>
+    } @empty {
+      @if (!isSearching() && !error()) { <p class="empty">ئەنجامی گەڕان لێرە نیشان دەدرێت.</p> }
+    }
+  </div>
+</section>
