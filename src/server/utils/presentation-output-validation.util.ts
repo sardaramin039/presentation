@@ -202,8 +202,12 @@ export function validateGeneratedPresentationOutput(
       (requestedLayout === 'comparison-table' && !comparisonTable)
       ? 'bento-grid'
       : requestedLayout;
-    const tableText = comparisonTable
-      ? [...comparisonTable.headers, ...comparisonTable.rows.flat()].join(' ')
+    const tableHeaders = comparisonTable?.['headers'];
+    const tableRows = comparisonTable?.['rows'];
+    const tableText = Array.isArray(tableHeaders) && Array.isArray(tableRows)
+      ? [...tableHeaders, ...tableRows.flat()]
+        .filter((cell): cell is string => typeof cell === 'string')
+        .join(' ')
       : '';
     const quantitativeText = [
       slideTitle,
