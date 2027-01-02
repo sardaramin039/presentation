@@ -323,6 +323,8 @@ export class AppComponent implements OnInit, OnDestroy {
     this.autoSaveDraft();
   }
 
+  onEnhancedVisualChanged(): void { this.autoSaveDraft(); }
+
   updateSpeakerNotes(notes: string): void {
     const idx = this.presentationService.activeSlideIndex();
     this.presentationService.updateSlide(idx, { speakerNotes: notes });
