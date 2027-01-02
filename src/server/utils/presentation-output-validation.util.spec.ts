@@ -162,7 +162,7 @@ describe('generated presentation output validation', () => {
     expect(() => validateGeneratedPresentationOutput(explicitCountPayload, 2)).toThrow(/بانگەشەی ژمارەیی/);
 
     const measurementPayload = makePresentation();
-    measurementPayload.slides[0]['points'] = ['دووریی گەشتەکە ٢.٤ km بوو', 'دووەم خاڵی زانستی بۆ سلایدی 1'];
+    measurementPayload.slides[0]['points'] = ['دووریی گەشتەکە ٢.٤ کیلۆمەتر بوو', 'دووەم خاڵی زانستی بۆ سلایدی 1'];
     expect(() => validateGeneratedPresentationOutput(measurementPayload, 2)).toThrow(/بانگەشەی ژمارەیی/);
 
     const yearOnlyPayload = makePresentation();
