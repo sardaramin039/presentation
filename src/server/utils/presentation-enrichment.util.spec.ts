@@ -18,7 +18,17 @@ describe('presentation enrichment providers', () => {
 
   it('reconstructs real OpenAlex abstracts and excludes retracted or abstract-free records', async () => {
     const fetchMock = vi.mocked(fetch);
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({
+    fetchMock.mockImplementation(async input => {
+      if (String(input).includes('api.crossref.org')) {
+        return new Response(JSON.stringify({
+          message: {
+            DOI: '10.1000/example',
+            title: ['Evidence in education'],
+            published: { 'date-parts': [[2024]] }
+          }
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({
       results: [
         {
           id: 'https://openalex.org/W123',
@@ -76,13 +86,16 @@ describe('presentation enrichment providers', () => {
           abstract_inverted_index: undefined
         }
       ]
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
 
     const records = await searchOpenAlexEvidence('education evidence');
     expect(records).toHaveLength(1);
     expect(records[0].abstract).toContain('study examines evidence in education');
     expect(records[0].reference).toContain('10.1000/example');
     expect(records[0].recordUrl).toBe('https://openalex.org/W123');
+    expect(records[0].crossrefStatus).toBe('verified');
+    expect(records[0].reference).toContain('[Crossref DOI/title/year verified]');
   });
 
   it('only returns Commons images with an allowed licence and attribution metadata', async () => {
