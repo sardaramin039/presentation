@@ -132,7 +132,7 @@ test('mocked generation creates a deck and downloads its slide-by-slide presente
 
   // Exercise the real client-side PowerPoint export path in desktop and mobile
   // browser projects, not only the mocked generation response or unit service.
-  const pptxButton = page.getByRole('button', { name: 'PowerPoint', exact: true });
+  const pptxButton = page.locator('button.editor-export-button').filter({ hasText: 'PowerPoint' }).first();
   await expect(pptxButton).toBeVisible();
   await expect(pptxButton).toBeEnabled();
   const [pptxDownload] = await Promise.all([
