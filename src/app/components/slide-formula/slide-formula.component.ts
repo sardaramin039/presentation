@@ -15,6 +15,7 @@ export class SlideFormulaComponent implements AfterViewInit, OnChanges {
   @Input() displayMode = true;
   @ViewChild('formulaHost') private host?: ElementRef<HTMLDivElement>;
   readonly error = signal('');
+  readonly loading = signal(false);
   private readonly math = inject(MathRenderService);
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));
   private ready = false;
@@ -33,12 +34,15 @@ export class SlideFormulaComponent implements AfterViewInit, OnChanges {
     if (!node || !this.isBrowser) return;
     const sequence = ++this.sequence;
     this.error.set('');
+    this.loading.set(true);
     node.innerHTML = '';
     try {
       const html = await this.math.render(this.latex, this.displayMode);
       if (sequence === this.sequence) node.innerHTML = html;
     } catch {
       if (sequence === this.sequence) this.error.set('هاوکێشەکە ڕێزمانی LaTeX ـی دروستی نییە؛ تکایە هێماکان بپشکنە.');
+    } finally {
+      if (sequence === this.sequence) this.loading.set(false);
     }
   }
 }
