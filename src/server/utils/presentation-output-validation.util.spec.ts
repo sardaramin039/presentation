@@ -9,7 +9,7 @@ function makeSlide(slideNumber: number, title = 'Slide ' + slideNumber): Record<
     slideNumber,
     title,
     subtitle: slideNumber === 2 ? 'سوپاس و پرسیار و وەڵام' : undefined,
-    points: ['یەکەم خاڵی زانستی', 'دووەم خاڵی زانستی'],
+    points: ['یەکەم خاڵی زانستی بۆ سلایدی ' + slideNumber, 'دووەم خاڵی زانستی بۆ سلایدی ' + slideNumber],
     speakerNotes: [
       "لەم سلایدەدا چەمکی سەرەکی بە شێوەیەکی ڕوون و ئەکادیمی پێشکەش دەکرێت. سەرەتا پێناسەی بابەتەکە دەخەینەڕوو و پاشان",
       "پەیوەندیی نێوان خاڵەکان ڕوون دەکەینەوە. ئەم شیکردنەوەیە گرنگیی هەر بەشێک و کاریگەریی ئەو لەسەر تێگەیشتنی گشتی دیاری",
@@ -148,14 +148,32 @@ describe('generated presentation output validation', () => {
     expect(result.slides[0]['visualData']).toBeUndefined();
   });
 
-  it('rejects percentage claims when the request contains no verified numeric dataset', () => {
-    const payload = makePresentation();
-    payload.slides[0]['points'] = ['٨٧٪ لە خوێندکاران سەرکەوتوون', 'دووەم خاڵی زانستی'];
-    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/ڕێژەی سەدی/);
+  it('rejects unsupported percentages, counts, and physical measurements while allowing standalone years', () => {
+    const percentagePayload = makePresentation();
+    percentagePayload.slides[0]['points'] = ['٨٧٪ لە خوێندکاران سەرکەوتوون', 'دووەم خاڵی زانستی بۆ سلایدی 1'];
+    expect(() => validateGeneratedPresentationOutput(percentagePayload, 2)).toThrow(/بانگەشەی ژمارەیی/);
+
+    const countPayload = makePresentation();
+    countPayload.slides[0]['points'] = ['٨٧ خوێندکار بەشدارییان لە توێژینەوەکەدا کرد', 'دووەم خاڵی زانستی بۆ سلایدی 1'];
+    expect(() => validateGeneratedPresentationOutput(countPayload, 2)).toThrow(/بانگەشەی ژمارەیی/);
+
+    const explicitCountPayload = makePresentation();
+    explicitCountPayload.slides[0]['speakerNotes'] = explicitCountPayload.slides[0]['speakerNotes'] + ' ژمارەی بەشداربووان ١٢ بوو.';
+    expect(() => validateGeneratedPresentationOutput(explicitCountPayload, 2)).toThrow(/بانگەشەی ژمارەیی/);
+
+    const measurementPayload = makePresentation();
+    measurementPayload.slides[0]['points'] = ['دووریی گەشتەکە ٢.٤ km بوو', 'دووەم خاڵی زانستی بۆ سلایدی 1'];
+    expect(() => validateGeneratedPresentationOutput(measurementPayload, 2)).toThrow(/بانگەشەی ژمارەیی/);
 
     const yearOnlyPayload = makePresentation();
-    yearOnlyPayload.slides[0]['points'] = ['توێژینەوەکە لە ساڵی ٢٠٢٤ ئەنجام دراوە', 'دووەم خاڵی زانستی'];
+    yearOnlyPayload.slides[0]['points'] = ['توێژینەوەکە لە ساڵی ٢٠٢٤ ئەنجام دراوە', 'دووەم خاڵی زانستی بۆ سلایدی 1'];
     expect(validateGeneratedPresentationOutput(yearOnlyPayload, 2).slides).toHaveLength(2);
+  });
+
+  it('rejects exact repeated key points across separate slides', () => {
+    const payload = makePresentation();
+    payload.slides[1]['points'] = [...payload.slides[0]['points']];
+    expect(() => validateGeneratedPresentationOutput(payload, 2)).toThrow(/خاڵێکی ناوەڕۆکی/);
   });
 
   it('rejects malformed comparison tables and strips unsupported generated statistics', () => {
