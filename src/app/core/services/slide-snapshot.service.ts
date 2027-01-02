@@ -48,7 +48,7 @@ export class SlideSnapshotService {
 
         const selector = kind === 'slide'
           ? '[data-slide-snapshot]'
-          : 'app-slide-enhanced-visual[data-has-visual="true"]';
+          : '.enhanced-visual[data-has-visual="true"]';
         const element = Array.from(document.querySelectorAll<HTMLElement>(selector))
           .find(node => !node.hidden && node.getClientRects().length > 0);
         if (!element) continue;
