@@ -1,0 +1,22 @@
+<section class="voice-tools" dir="rtl" aria-label="ئامرازەکانی دەنگی وتەی پێشکەشکار">
+  <div class="voice-row">
+    <label for="voice-language">زمان</label>
+    <select id="voice-language" [(ngModel)]="language" [disabled]="recording() || speaking()">
+      <option value="ckb">کوردیی سۆرانی</option>
+      <option value="ku">کوردی</option>
+      <option value="ar-IQ">عەرەبی عێراقی</option>
+      <option value="ar-SA">عەرەبی</option>
+      <option value="en-US">ئینگلیزی</option>
+    </select>
+  </div>
+  <div class="voice-actions">
+    <button type="button" (click)="recording() ? stopDictation() : startDictation()" [class.active]="recording()">
+      {{ recording() ? 'وەستاندنی تۆمارکردن' : 'تێبینی بە دەنگ زیاد بکە' }}
+    </button>
+    <button type="button" (click)="readNotes()" [disabled]="speaking() || !text.trim()">لێخوێندنەوە</button>
+    <button type="button" (click)="pauseOrResume()" [disabled]="!speaking()">{{ paused() ? 'بەردەوامبوون' : 'پشوودان' }}</button>
+    <button type="button" (click)="stopReading()" [disabled]="!speaking()">وەستان</button>
+  </div>
+  @if (message()) { <p class="voice-message" role="status">{{ message() }}</p> }
+  <p class="voice-hint">توانای ناسینەوە و خوێندنەوەی کوردیی سۆرانی بە وێبگەڕ و دەنگە دامەزراوەکان دەگۆڕێت؛ پێشکەشکردن بە شێوەی دەقی ئاسایی هەمیشە بەردەستە.</p>
+</section>
